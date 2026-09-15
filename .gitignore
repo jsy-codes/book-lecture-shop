@@ -35,3 +35,12 @@ out/
 
 ### VS Code ###
 .vscode/
+
+
+### Local DB / secrets ###
+*.mv.db
+*.trace.db
+/data/
+.env
+.env.*
+!.env.example
