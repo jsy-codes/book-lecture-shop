@@ -1,25 +1,17 @@
-
-#spring:
-#  datasource:
-#    url: jdbc:h2:tcp://localhost/~/book_lecture_db
-#    username: sa
-#    password: 1234
-#    driver-class-name: org.h2.Driver
 spring:
   datasource:
-    url: jdbc:h2:file:~/book_lecture_db
-    username: sa
-    password: 1234
-    driver-class-name: org.h2.Driver
+    url: ${DB_URL:jdbc:h2:file:~/book_lecture_db}
+    username: ${DB_USERNAME:sa}
+    password: ${DB_PASSWORD:}
+    driver-class-name: ${DB_DRIVER:org.h2.Driver}
   jpa:
     hibernate:
-      ddl-auto: create
+      ddl-auto: ${JPA_DDL_AUTO:create}
     properties:
       hibernate:
-        show_sql: true
+        show_sql: ${JPA_SHOW_SQL:false}
         format_sql: true
-        dialect : org.hibernate.dialect.H2Dialect
+        dialect: ${JPA_DIALECT:org.hibernate.dialect.H2Dialect}
 
 logging.level:
-  org.hibernate.SQL: debug
-#  org.hibernate.type: trace
+  org.hibernate.SQL: ${HIBERNATE_SQL_LOG_LEVEL:info}
