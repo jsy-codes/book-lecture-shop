@@ -18,6 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import org.springframework.security.access.AccessDeniedException;
 
+
+import org.springframework.context.annotation.Profile;
 /**
  * 초기 DB 세팅
  * * userA
@@ -25,6 +27,7 @@ import org.springframework.security.access.AccessDeniedException;
  * * userB
  *   * SPRING1 BOOK, SPRING2 BOOK
  */
+@Profile("dev")
 @Component
 @RequiredArgsConstructor
 public class InitDB {
@@ -38,7 +41,7 @@ public class InitDB {
         initService.dbInit2();
         initService.dbInit3();
     }
-
+    @Profile("dev")
     @Component
     @Transactional
     @RequiredArgsConstructor
