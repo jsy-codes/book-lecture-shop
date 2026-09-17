@@ -10,6 +10,7 @@ import com.jsy_codes.book_lecture_shop.repository.OrderSearch;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -84,5 +85,20 @@ public class OrderService {
     //검색
     public List<Order> findOrders(OrderSearch orderSearch) {
         return orderRepository.findAllByString(orderSearch);
+    }
+
+    @Transactional
+    public void cancelOrder(Long orderId, Long requesterId) {
+        //주문 엔티티 조회..
+        Order order = orderRepository.findById(orderId);
+        if (order == null) {
+            throw new IllegalArgumentException("order not found: " + orderId);
+        }
+        //주문자 본인만 취소할 수 있다.
+        if (!order.getUser().getId().equals(requesterId)) {
+            throw new AccessDeniedException("본인의 주문만 취소할 수 있습니다.");
+        }
+        //주문 취소
+        order.cancel();
     }
 }

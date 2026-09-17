@@ -70,8 +70,9 @@ public class OrderController {
     }
 
     @PostMapping("/orders/{orderId}/cancel")
-    public String cancelOrder(@PathVariable("orderId") Long orderId) {
-        orderService.cancelOrder(orderId);
+    public String cancelOrder(@AuthenticationPrincipal CustomUserDetails userDetails,
+                              @PathVariable("orderId") Long orderId) {
+        orderService.cancelOrder(orderId, userDetails.getUserId());
         return "redirect:/orders";
     }
 }
