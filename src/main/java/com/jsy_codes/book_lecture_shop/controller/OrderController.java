@@ -32,11 +32,8 @@ public class OrderController {
     @GetMapping("/order")
     public String createForm(Model model) {
 
-        List<User> users = userService.findUsers();
         List<Item> items = itemService.findItems();
 
-
-        model.addAttribute("users", users);
         model.addAttribute("items", items);
 
         return "order/orderForm";
