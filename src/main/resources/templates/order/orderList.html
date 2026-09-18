@@ -52,8 +52,10 @@
                 <td th:text="${item.status}"></td>
                 <td th:text="${item.orderDate}"></td>
                 <td>
-                    <a th:if="${item.status.name() == 'ORDER'}" href="#" th:href="'javascript:cancel('+${item.id}+')'"
-                       class="btn btn-danger">CANCEL</a>
+                    <form th:if="${item.status.name() == 'ORDER'}"
+                          th:action="@{/orders/{id}/cancel(id=${item.id})}" method="post">
+                        <button type="submit" class="btn btn-danger">CANCEL</button>
+                    </form>
                 </td>
             </tr>
 
@@ -66,13 +68,5 @@
 </div> <!-- /container -->
 
 </body>
-<script>
-    function cancel(id) {
-        var form = document.createElement("form");
-        form.setAttribute("method", "post");
-        form.setAttribute("action", "/orders/" + id + "/cancel");
-        document.body.appendChild(form);
-        form.submit();
-    }
-</script>
+
 </html>

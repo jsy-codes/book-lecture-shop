@@ -9,7 +9,7 @@
 <div th:replace="fragments/navbar :: navbar"></div>
 <div class="container mt-4" style="max-width: 900px;">
     <h2 class="mb-4">공지 작성</h2>
-    <form action="/notices/write" method="post" class="row g-3">
+    <form th:action="@{/notices/write}" method="post" class="row g-3">
         <div class="col-12">
             <label class="form-label">제목</label>
             <input type="text" class="form-control" name="title" required>
