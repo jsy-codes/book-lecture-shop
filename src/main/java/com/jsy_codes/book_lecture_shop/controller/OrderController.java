@@ -47,14 +47,14 @@ public class OrderController {
         return "redirect:/orders";
     }
 
-    @PostMapping("/orders")
-    public String orderSearch(@AuthenticationPrincipal CustomUserDetails userDetails,
-                        @RequestParam("itemId") Long itemId,
-                        @RequestParam("count") int count) {
-
-        orderService.order(userDetails.getUserId(), itemId, count);
-        return "redirect:/orders";
-    }
+//    @PostMapping("/orders")
+//    public String orderSearch(@AuthenticationPrincipal CustomUserDetails userDetails,
+//                        @RequestParam("itemId") Long itemId,
+//                        @RequestParam("count") int count) {
+//
+//        orderService.order(userDetails.getUserId(), itemId, count);
+//        return "redirect:/orders";
+//    }
 
     @GetMapping("/orders")
     public String orderList(@AuthenticationPrincipal CustomUserDetails userDetails,@ModelAttribute("orderSearch") OrderSearch orderSearch, Model model) {
