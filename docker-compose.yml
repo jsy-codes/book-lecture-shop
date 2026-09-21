@@ -1,0 +1,29 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: book-lecture-mysql
+    # 한글/이모지가 깨지지 않도록 서버 문자셋을 utf8mb4로 고정한다
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    environment:
+      # 값은 .env 파일에서 읽는다. 없으면 :? 때문에 시작 단계에서 바로 에러가 난다
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?.env 파일에 MYSQL_ROOT_PASSWORD를 설정하세요}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?.env 파일에 MYSQL_DATABASE를 설정하세요}
+      MYSQL_USER: ${MYSQL_USER:?.env 파일에 MYSQL_USER를 설정하세요}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?.env 파일에 MYSQL_PASSWORD를 설정하세요}
+      TZ: Asia/Seoul
+    ports:
+      # 호스트에 이미 MySQL이 떠 있어 3306이 충돌하면 .env의 MYSQL_PORT만 바꾼다
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      # 컨테이너가 떴다 != DB가 요청을 받을 준비가 됐다. 준비 여부를 따로 확인한다
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  mysql-data:

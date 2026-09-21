@@ -22,7 +22,17 @@ IntelliJ에서 `BookLectureShopApplication`을 실행하거나, 터미널에서 
 - DB는 기본값으로 `~/book_lecture_db` H2 파일 DB를 사용합니다. 이전 버전의 파일은 비밀번호 `1234`로 만들어졌으므로 한 번 삭제해야 합니다.
   `rm ~/book_lecture_db.mv.db`
 - 설정은 환경변수로 바꿀 수 있습니다: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DRIVER`, `JPA_DDL_AUTO`, `JPA_SHOW_SQL`, `JPA_DIALECT`, `HIBERNATE_SQL_LOG_LEVEL`
-- MySQL + Docker Compose 전환은 다음 단계에서 진행합니다.
+
+### MySQL 실행 (Docker Compose)
+
+Docker가 설치돼 있어야 합니다. 앱이 MySQL에 연결되도록 바꾸는 작업은 다음 커밋에서 진행하며, 지금은 DB 컨테이너만 띄울 수 있습니다.
+
+```bash
+cp .env.example .env      # 값을 필요에 맞게 수정 (.env는 커밋되지 않음)
+docker compose up -d      # MySQL 8.0 실행
+docker compose ps         # STATUS가 healthy가 될 때까지 대기
+docker compose down       # 중지 (데이터 유지) / 데이터까지 삭제하려면 down -v
+```
 
 ## 로드맵
 
