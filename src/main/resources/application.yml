@@ -1,19 +1,10 @@
 spring:
+  config:
+    # 프로젝트 루트의 .env 파일이 있으면 설정값으로 읽는다 (docker-compose와 같은 파일을 공유)
+    import: optional:file:.env[.properties]
   profiles:
     default: dev
-  datasource:
-    url: ${DB_URL:jdbc:h2:file:~/book_lecture_db}
-    username: ${DB_USERNAME:sa}
-    password: ${DB_PASSWORD:}
-    driver-class-name: ${DB_DRIVER:org.h2.Driver}
   jpa:
-    hibernate:
-      ddl-auto: ${JPA_DDL_AUTO:create}
     properties:
       hibernate:
-        show_sql: ${JPA_SHOW_SQL:false}
         format_sql: true
-        dialect: ${JPA_DIALECT:org.hibernate.dialect.H2Dialect}
-
-logging.level:
-  org.hibernate.SQL: ${HIBERNATE_SQL_LOG_LEVEL:info}

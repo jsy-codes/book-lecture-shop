@@ -7,32 +7,26 @@
 
 ## 기술 스택
 
-Java 21, Spring Boot 3.5, Spring Data JPA, Thymeleaf, Spring Security(세션 로그인), Gradle, H2(로컬 임시 사용)
+Java 21, Spring Boot 3.5, Spring Data JPA, Thymeleaf, Spring Security(세션 로그인), Gradle, MySQL 8
 
-## 실행 방법 (현재)
+## 실행 방법
 
-IntelliJ에서 `BookLectureShopApplication`을 실행하거나, 터미널에서 아래를 실행합니다.
-
-```bash
-./gradlew bootRun
-# http://localhost:8080
-```
-
-- 기본 프로파일은 `dev`이며, 시작 시 시드 데이터(`InitDB`)가 생성됩니다. 시드 계정은 `InitDB.java`를 참고하세요.
-- DB는 기본값으로 `~/book_lecture_db` H2 파일 DB를 사용합니다. 이전 버전의 파일은 비밀번호 `1234`로 만들어졌으므로 한 번 삭제해야 합니다.
-  `rm ~/book_lecture_db.mv.db`
-- 설정은 환경변수로 바꿀 수 있습니다: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DRIVER`, `JPA_DDL_AUTO`, `JPA_SHOW_SQL`, `JPA_DIALECT`, `HIBERNATE_SQL_LOG_LEVEL`
-
-### MySQL 실행 (Docker Compose)
-
-Docker가 설치돼 있어야 합니다. 앱이 MySQL에 연결되도록 바꾸는 작업은 다음 커밋에서 진행하며, 지금은 DB 컨테이너만 띄울 수 있습니다.
+사전 준비: JDK 21, Docker
 
 ```bash
 cp .env.example .env      # 값을 필요에 맞게 수정 (.env는 커밋되지 않음)
 docker compose up -d      # MySQL 8.0 실행
 docker compose ps         # STATUS가 healthy가 될 때까지 대기
-docker compose down       # 중지 (데이터 유지) / 데이터까지 삭제하려면 down -v
+./gradlew bootRun         # http://localhost:8080
 ```
+
+IntelliJ에서는 `BookLectureShopApplication`을 실행하면 됩니다. 앱은 프로젝트 루트의 `.env`를 자동으로 읽으므로 IntelliJ 환경변수 설정은 필요 없습니다.
+
+- 기본 프로파일은 `dev`이며, 시작 시 시드 데이터(`InitDB`)가 생성됩니다. 시드 계정은 `InitDB.java`를 참고하세요.
+- `dev`는 `ddl-auto: create`라서 앱을 시작할 때마다 테이블을 새로 만듭니다 (Flyway 도입 전까지).
+- `prod` 프로파일은 접속 정보 기본값이 없고 `ddl-auto: validate`입니다. `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`가 필요합니다.
+- 접속 정보는 `.env`(MYSQL_*) 또는 환경변수 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`로 바꿀 수 있고, `JPA_DDL_AUTO`, `JPA_SHOW_SQL`, `HIBERNATE_SQL_LOG_LEVEL`도 지원합니다.
+- 컨테이너 중지는 `docker compose down`, 데이터까지 삭제하려면 `docker compose down -v`입니다.
 
 ## 로드맵
 

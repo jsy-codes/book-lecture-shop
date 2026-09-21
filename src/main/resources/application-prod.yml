@@ -1,0 +1,13 @@
+# 운영용: 접속 정보에 기본값을 두지 않는다. 환경변수가 없으면 시작 단계에서 실패한다
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      # 운영에서는 엔티티와 DB가 어긋나면 고치지 말고 기동을 멈춘다
+      ddl-auto: validate
+    properties:
+      hibernate:
+        show_sql: false
