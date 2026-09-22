@@ -36,6 +36,11 @@ public class InitDB {
 
     @PostConstruct
     public void init() {
+        // DB가 초기화되지 않는 환경(Flyway 사용)에서는 재시작할 때마다 시드가 중복 삽입되므로 건너뛴다
+        if (initService.alreadySeeded()) {
+            System.out.println("InitDB: 시드 데이터가 이미 있어 건너뜁니다.");
+            return;
+        }
         initService.dbInit0();
         initService.dbInit1();
         initService.dbInit2();
@@ -52,6 +57,15 @@ public class InitDB {
         private final OrderService orderService;
         private final BookPostService bookPostService;
         private final UserService userService;
+
+        @Transactional(readOnly = true)
+        public boolean alreadySeeded() {
+            Long count = em.createQuery("select count(u) from User u where u.email = :email", Long.class)
+                    .setParameter("email", "admin@bookify.com")
+                    .getSingleResult();
+            return count > 0;
+        }
+
         public void dbInit0() {
             System.out.println("Init0 " + this.getClass());
 
