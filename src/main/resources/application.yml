@@ -5,6 +5,9 @@ spring:
   profiles:
     default: dev
   jpa:
+    hibernate:
+      # 스키마는 Flyway(db/migration)가 만든다. Hibernate는 엔티티와 DB가 일치하는지 검사만 하고, 다르면 기동을 멈춘다
+      ddl-auto: validate
     properties:
       hibernate:
         format_sql: true

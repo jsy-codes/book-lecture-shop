@@ -1,4 +1,4 @@
-# 로컬 개발용: docker compose로 띄운 MySQL에 연결하고, 시작 시 시드 데이터(InitDB)를 만든다
+# 로컬 개발용: docker compose로 띄운 MySQL에 연결하고, 처음 한 번 시드 데이터(InitDB)를 만든다
 spring:
   datasource:
     # allowPublicKeyRetrieval은 로컬 개발 편의용이다. 운영 URL에는 넣지 않는다
@@ -6,9 +6,6 @@ spring:
     username: ${DB_USERNAME:${MYSQL_USER:book}}
     password: ${DB_PASSWORD:${MYSQL_PASSWORD:change-me}}
   jpa:
-    hibernate:
-      # 다음 커밋에서 Flyway를 도입하면 validate로 바꾼다
-      ddl-auto: ${JPA_DDL_AUTO:create}
     properties:
       hibernate:
         show_sql: ${JPA_SHOW_SQL:false}
