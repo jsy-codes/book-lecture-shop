@@ -1,5 +1,6 @@
 package com.jsy_codes.book_lecture_shop.security;
 
+import com.jsy_codes.book_lecture_shop.repository.ItemRepository;
 import com.jsy_codes.book_lecture_shop.support.IntegrationTestBase;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -11,6 +12,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -22,6 +24,7 @@ class WebSecurityIntegrationTest extends IntegrationTestBase {
 
     @Autowired MockMvc mockMvc;
     @Autowired CustomUserDetailsService userDetailsService;
+    @Autowired ItemRepository itemRepository;
 
     private UserDetails login(String email) {
         return userDetailsService.loadUserByUsername(email);
@@ -46,17 +49,17 @@ class WebSecurityIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    @DisplayName("CSRF 토큰이 있으면 같은 요청이 거부되지 않는다 (위 테스트가 토큰 때문에 막힌 것임을 보장)")
-    void postWithCsrfTokenIsNotRejectedByCsrfFilter() throws Exception {
-        // 존재하지 않는 상품이라 비즈니스 에러가 나더라도, 403(CSRF 거부)이 아니어야 한다
-        int status = mockMvc.perform(post("/order")
+    @DisplayName("CSRF 토큰이 있으면 같은 요청이 성공한다 (위 테스트가 토큰 때문에 막힌 것임을 보장)")
+    void postWithCsrfTokenSucceeds() throws Exception {
+        Long itemId = itemRepository.findAll().get(0).getId();
+
+        mockMvc.perform(post("/order")
                         .with(user(login("user2@bookify.com")))
                         .with(csrf())
-                        .param("itemId", "999999")
+                        .param("itemId", String.valueOf(itemId))
                         .param("count", "1"))
-                .andReturn().getResponse().getStatus();
-
-        org.assertj.core.api.Assertions.assertThat(status).isNotEqualTo(403);
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/orders"));
     }
 
     @Test
