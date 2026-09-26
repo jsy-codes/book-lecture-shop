@@ -1,5 +1,7 @@
 # book-lecture-shop
 
+![CI](https://github.com/jsy-codes/book-lecture-shop/actions/workflows/ci.yml/badge.svg?branch=develop-v1)
+
 책을 팔고, 책 구매자에게 연결된 온라인 강의 시청 권한을 주는 자격증 준비(SQLD, 정보처리기사) 도메인의 쇼핑몰 서버 앱입니다.
 
 > 현재 **재설계 진행 중**입니다. 개선 전 상태는 태그 `v0-baseline`에 고정돼 있고, 재설계는 `develop-v1` 브랜치에서 진행합니다.
@@ -29,12 +31,20 @@ IntelliJ에서는 `BookLectureShopApplication`을 실행하면 됩니다. 앱은
 - 접속 정보는 `.env`(MYSQL_*) 또는 환경변수 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`로 바꿀 수 있고, `JPA_SHOW_SQL`, `HIBERNATE_SQL_LOG_LEVEL`도 지원합니다.
 - 컨테이너 중지는 `docker compose down`, 데이터까지 삭제하려면 `docker compose down -v`입니다.
 
+## 테스트
+
+```bash
+./gradlew test
+```
+
+Docker Desktop이 켜져 있어야 합니다. 테스트가 Testcontainers로 MySQL 8.0 컨테이너를 직접 띄우므로 로컬 DB(`docker compose`)와는 무관하게 실행됩니다. GitHub Actions(`.github/workflows/ci.yml`)에서도 같은 테스트가 푸시마다 실행됩니다.
+
 ## 로드맵
 
 | 단계 | 내용 | 상태 |
 |---|---|---|
 | 0 | 정리와 보안 수정 | 완료 |
-| 1 | MySQL, Docker Compose, Flyway, Testcontainers, CI | 진행 중 |
+| 1 | MySQL, Docker Compose, Flyway, Testcontainers, CI | 완료 |
 | 2 | 도메인 재설계 (장바구니, 다중 상품 주문, 주문 상태 머신, 할인) | 예정 |
 | 3 | 재고 동시성 제어 (락 방식 비교, 수치화) | 예정 |
 | 4 | 결제 (멱등성, 보상 트랜잭션, 주문 만료) | 예정 |
@@ -54,10 +64,12 @@ IntelliJ에서는 `BookLectureShopApplication`을 실행하면 됩니다. 앱은
 - [ ] 재고 차감에 락/`@Version`이 없어 동시 주문 시 초과 판매 가능 (단계 3에서 재현 테스트 후 해결)
 - [ ] 할인 금액을 계산만 하고 적용하지 않으며, `Order.totalPrice`가 저장되지 않음 (단계 2)
 - [ ] `OrderRepository.findAllByString`에 fetch join과 페이징이 없음 (단계 5)
-- [ ] 테스트가 `contextLoads` 하나뿐 (단계 1에서 Testcontainers 기반으로 보강)
+- [x] 테스트가 `contextLoads` 하나뿐 (Testcontainers 기반 보안 회귀 테스트 추가, 도메인 테스트는 이후 단계에서 보강)
 - [x] `ddl-auto: create` 사용 (Flyway + `validate`로 교체)
-- [ ] 상단 메뉴에 로그인 상태와 무관하게 로그인 버튼이 표시되고, 로그아웃 UI가 없음
+- [x] 상단 메뉴에 로그인 상태와 무관하게 로그인 버튼이 표시되고, 로그아웃 UI가 없음
 - [ ] `Review` 엔티티만 있고 Repository, Service, 화면이 없음 (미사용 코드)
 - [ ] 주문 URL이 `/order`와 `/orders`로 섞여 있음 (단계 2에서 정리)
+- [ ] 존재하지 않는 상품을 주문하면 `RuntimeException`으로 500 에러 페이지가 표시됨 (단계 2에서 예외 처리 정리)
+- [ ] `BookPost.categoryType`에 `@Enumerated`가 없어 숫자(ORDINAL)로 저장됨 (단계 2에서 STRING으로 전환, 마이그레이션 필요)
 
 > 초과 판매는 코드상 가능하다는 판단이며, 아직 실제로 재현해보지 않았습니다.
