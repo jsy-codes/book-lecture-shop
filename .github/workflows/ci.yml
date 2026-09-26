@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop-v1]
+  pull_request:
+
+# 같은 브랜치에 연달아 푸시하면 이전 실행은 취소해서 러너 시간을 아낀다
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# 이 워크플로가 저장소에서 할 수 있는 일을 읽기로 제한한다 (최소 권한)
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # Gradle 의존성/빌드 캐시를 자동으로 저장하고 복원한다
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Testcontainers가 러너에 설치된 Docker로 MySQL 컨테이너를 띄운다
+      - name: Test
+        run: ./gradlew test --no-daemon
+
+      # 실패했을 때 어떤 테스트가 왜 깨졌는지 내려받아 볼 수 있게 보관한다
+      - name: Upload test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: build/reports/tests/test
+          retention-days: 7
