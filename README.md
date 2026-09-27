@@ -39,6 +39,10 @@ IntelliJ에서는 `BookLectureShopApplication`을 실행하면 됩니다. 앱은
 
 Docker Desktop이 켜져 있어야 합니다. 테스트가 Testcontainers로 MySQL 8.0 컨테이너를 직접 띄우므로 로컬 DB(`docker compose`)와는 무관하게 실행됩니다. GitHub Actions(`.github/workflows/ci.yml`)에서도 같은 테스트가 푸시마다 실행됩니다.
 
+## 설계 결정 (ADR)
+
+- [ADR-0001 상품 모델: 책 판매 + 수강권(Enrollment) 저장](docs/adr/0001-product-and-enrollment-model.md)
+
 ## 로드맵
 
 | 단계 | 내용 | 상태 |
