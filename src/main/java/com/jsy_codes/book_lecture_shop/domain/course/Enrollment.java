@@ -68,6 +68,14 @@ public class Enrollment {
         this.revokedAt = now;
     }
 
+    /** 회수됐거나 만료된 수강권을 다시 구매했을 때 되살린다 */
+    public void reactivate(OrderItem sourceOrderItem, LocalDateTime now) {
+        this.status = EnrollmentStatus.ACTIVE;
+        this.sourceOrderItem = sourceOrderItem;
+        this.grantedAt = now;
+        this.revokedAt = null;
+    }
+
     /** 유효 상태이고 만료되지 않았는가 */
     public boolean isActive(LocalDateTime now) {
         return status == EnrollmentStatus.ACTIVE

@@ -23,6 +23,7 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final UserRepository userRepository;
     private final ItemRepository itemRepository;
+    private final EnrollmentService enrollmentService;
 
     public int getDiscount(User User,int price){ return orderRepository.discount(User,price); }
 
@@ -50,6 +51,9 @@ public class OrderService {
 
         //주문 저장
         orderRepository.save(order);
+
+        //주문한 책에 연결된 강의의 수강권 부여 (같은 트랜잭션)
+        enrollmentService.grantForOrder(order);
 
         return order.getId();
     }
@@ -80,6 +84,8 @@ public class OrderService {
         Order order = orderRepository.findById(orderId);
         //주문 취소
         order.cancel();
+        //수강권 회수 (같은 트랜잭션). 취소된 상태가 반영된 뒤에 호출해야 한다
+        enrollmentService.revokeForCancelledOrder(order);
     }
 
     //검색
@@ -100,5 +106,7 @@ public class OrderService {
         }
         //주문 취소
         order.cancel();
+        //수강권 회수 (같은 트랜잭션). 취소된 상태가 반영된 뒤에 호출해야 한다
+        enrollmentService.revokeForCancelledOrder(order);
     }
 }

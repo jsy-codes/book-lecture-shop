@@ -55,6 +55,20 @@ class EnrollmentTest {
     }
 
     @Test
+    @DisplayName("회수된 수강권을 다시 구매하면 되살아나고 회수 시각이 지워진다")
+    void revokedEnrollmentCanBeReactivated() {
+        Enrollment enrollment = newEnrollment();
+        enrollment.revoke(NOW.plusDays(1));
+
+        enrollment.reactivate(null, NOW.plusDays(2));
+
+        assertThat(enrollment.getStatus()).isEqualTo(EnrollmentStatus.ACTIVE);
+        assertThat(enrollment.getRevokedAt()).isNull();
+        assertThat(enrollment.getGrantedAt()).isEqualTo(NOW.plusDays(2));
+        assertThat(enrollment.isActive(NOW.plusDays(2))).isTrue();
+    }
+
+    @Test
     @DisplayName("만료 시각이 없으면 무기한 유효하다")
     void enrollmentWithoutExpiryNeverExpires() {
         Enrollment enrollment = newEnrollment();
