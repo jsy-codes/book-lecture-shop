@@ -30,6 +30,12 @@ public class EnrollmentService {
     private final ItemCourseRepository itemCourseRepository;
     private final OrderRepository orderRepository;
 
+    /** 이 회원이 이 강의를 볼 수 있는가 (유효하고 만료되지 않은 수강권이 있는가) */
+    @Transactional(readOnly = true)
+    public boolean hasAccess(Long userId, Long courseId) {
+        return enrollmentRepository.existsActive(userId, courseId, LocalDateTime.now());
+    }
+
     /**
      * 주문에 담긴 책과 연결된 강의의 수강권을 부여한다.
      * 이미 유효한 수강권이 있으면 그대로 두고(재시도에 안전), 회수/만료된 수강권은 되살린다.

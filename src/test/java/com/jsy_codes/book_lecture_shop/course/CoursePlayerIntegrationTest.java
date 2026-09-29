@@ -49,6 +49,7 @@ class CoursePlayerIntegrationTest extends IntegrationTestBase {
     private CourseEpisode episodeA;
     private Course courseB;      // 구매하지 않은 강의
     private CourseEpisode episodeB;
+    private Long orderIdA;       // 강의 A를 열어준 주문
 
     @BeforeEach
     void setUp() {
@@ -62,7 +63,7 @@ class CoursePlayerIntegrationTest extends IntegrationTestBase {
         episodeA = episodeService.addEpisode(courseA.getId(), "A-1", 1, "https://www.youtube.com/watch?v=aaaaaaaaaaa");
         episodeB = episodeService.addEpisode(courseB.getId(), "B-1", 1, "https://www.youtube.com/watch?v=bbbbbbbbbbb");
 
-        orderService.order(buyer.getUserId(), bookA.getId(), 1);   // 강의 A만 구매
+        orderIdA = orderService.order(buyer.getUserId(), bookA.getId(), 1);   // 강의 A만 구매
     }
 
     private Book newBook(User author, String name) {
@@ -87,6 +88,26 @@ class CoursePlayerIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(view().name("course/course-player"))
                 .andExpect(model().attribute("youtubeId", "aaaaaaaaaaa"));
+    }
+
+    @Test
+    @DisplayName("구매하지 않은 강의는 재생할 수 없다 (접근 거부 알림)")
+    void cannotPlayCourseNotPurchased() throws Exception {
+        mockMvc.perform(get("/courses/{c}/play/{e}", courseB.getId(), episodeB.getId()).with(user(buyer)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("error/alert.html"))
+                .andExpect(model().attribute("errorMessage", "No access to this course"));
+    }
+
+    @Test
+    @DisplayName("주문을 취소하면 그 강의는 더 이상 재생할 수 없다")
+    void cannotPlayAfterOrderIsCancelled() throws Exception {
+        orderService.cancelOrder(orderIdA, buyer.getUserId());
+
+        mockMvc.perform(get("/courses/{c}/play/{e}", courseA.getId(), episodeA.getId()).with(user(buyer)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("error/alert.html"))
+                .andExpect(model().attribute("errorMessage", "No access to this course"));
     }
 
     @Test

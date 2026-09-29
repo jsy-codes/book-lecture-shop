@@ -6,7 +6,7 @@ import com.jsy_codes.book_lecture_shop.domain.post.category.CategoryType;
 import com.jsy_codes.book_lecture_shop.security.CustomUserDetails;
 import com.jsy_codes.book_lecture_shop.service.CourseEpisodeService;
 import com.jsy_codes.book_lecture_shop.service.CourseService;
-import com.jsy_codes.book_lecture_shop.service.ItemCourseService;
+import com.jsy_codes.book_lecture_shop.service.EnrollmentService;
 import com.jsy_codes.book_lecture_shop.util.YoutubeUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
@@ -23,7 +23,7 @@ public class CourseViewController {
 
     private final CourseService courseService;
     private final CourseEpisodeService episodeService;
-    private final ItemCourseService itemCourseService;
+    private final EnrollmentService enrollmentService;
 
     @GetMapping
     public String myCourses(@AuthenticationPrincipal CustomUserDetails user,
@@ -48,7 +48,7 @@ public class CourseViewController {
                               @PathVariable Long episodeId,
                               Model model) {
 
-        if (!itemCourseService.hasAccess(user.getUserId(), courseId)) {
+        if (!enrollmentService.hasAccess(user.getUserId(), courseId)) {
             throw new AccessDeniedException("No access to this course");
         }
 

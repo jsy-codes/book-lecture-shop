@@ -16,14 +16,9 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class ItemCourseService {
     private final ItemCourseRepository itemCourseRepository;
-    private final OrderRepository orderRepository;
     private final CourseRepository courseRepository;
     private final ItemRepository itemRepository;
 
-    public boolean hasAccess(Long userId, Long courseId) {
-        List<Long> itemIds = itemCourseRepository.findItemIdsByCourseId(courseId);
-        return orderRepository.existsByUserIdAndCourseId(userId, itemIds);
-    }
     @Transactional
     public void assignBooksToCourse(Long courseId, List<Long> bookIds) {
         Course course = courseRepository.findById(courseId)
