@@ -30,7 +30,8 @@ public class CourseEpisodeService {
         return episodeRepository.findByCourseIdOrderByEpisodeOrderAsc(courseId);
     }
     public CourseEpisode findByIdAndCourseId(Long courseId,Long episodeId) {
-        return episodeRepository.findByIdAndCourseId(courseId,episodeId)
+        // 리포지토리의 인자 순서는 (episodeId, courseId)다
+        return episodeRepository.findByIdAndCourseId(episodeId, courseId)
                 .orElseThrow(() -> new IllegalArgumentException("Episode not found"));
     }
 
