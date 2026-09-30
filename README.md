@@ -74,6 +74,6 @@ Docker Desktop이 켜져 있어야 합니다. 테스트가 Testcontainers로 MyS
 - [ ] `Review` 엔티티만 있고 Repository, Service, 화면이 없음 (미사용 코드)
 - [ ] 주문 URL이 `/order`와 `/orders`로 섞여 있음 (단계 2에서 정리)
 - [ ] 존재하지 않는 상품을 주문하면 `RuntimeException`으로 500 에러 페이지가 표시됨 (단계 2에서 예외 처리 정리)
-- [ ] `BookPost.categoryType`에 `@Enumerated`가 없어 숫자(ORDINAL)로 저장됨 (단계 2에서 STRING으로 전환, 마이그레이션 필요)
+- [x] `BookPost.categoryType`이 숫자(ORDINAL)로 저장되던 문제 → STRING 전환 (V4 마이그레이션)
 
 > 초과 판매는 코드상 가능하다는 판단이며, 아직 실제로 재현해보지 않았습니다.
