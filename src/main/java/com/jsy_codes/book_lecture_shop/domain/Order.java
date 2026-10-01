@@ -22,7 +22,9 @@ public class Order {
     @ManyToOne(fetch = FetchType.LAZY)
     private User user;
 
-    private Integer totalPrice;
+    private int totalPrice;      // 할인 전 주문 상품 금액 합계
+
+    private int discountAmount;  // 적용된 할인 금액
 
     @JsonIgnore
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
@@ -38,30 +40,6 @@ public class Order {
 
     private LocalDateTime orderDate;
 
-
-
-
-//    @PrePersist
-//    public void prePersist() {
-//        orderDate = LocalDateTime.now();
-//        if (status == null) status = OrderStatus.PENDING;
-//    }
-        //==생성 메서드==//
-    public static Order createOrder(User user, Delivery delivery, OrderItem... orderItems) {
-        Order order = new Order();
-        order.setUser(user);
-        order.setDelivery(delivery);
-        for (OrderItem orderItem : orderItems) {
-            order.addOrderItem(orderItem);
-        }
-        int totalPrice = order.getTotalPrice();
-       // int discountPrice = orderService.getDiscount(user, totalPrice);
-        order.setStatus(OrderStatus.ORDER);
-       // user.updatedBalance(totalPrice-discountPrice);
-        user.setOrderCount(user.getOrderCount()+1);
-        order.setOrderDate(LocalDateTime.now());
-        return order;
-    }
 
 
 
@@ -82,23 +60,6 @@ public class Order {
         delivery.setOrder(this);
     }
 
-//    //==생성 메서드==//
-//    public static Order createOrder(user user, Delivery delivery, OrderItem... orderItems) {
-//        Order order = new Order();
-//        order.setuser(user);
-//        order.setDelivery(delivery);
-//        for (OrderItem orderItem : orderItems) {
-//            order.addOrderItem(orderItem);
-//        }
-//        int totalPrice = order.getTotalPrice();
-//        int discountPrice = orderService.getDiscount(user, totalPrice);
-//        order.setStatus(OrderStatus.ORDER);
-//        user.updatedBalance(totalPrice-discountPrice);
-//        user.setOrderCount(user.getOrderCount()+1);
-//        order.setOrderDate(LocalDateTime.now());
-//        return order;
-//    }
-
     //==비즈니스 로직==//
     /**
      * 주문 취소
@@ -114,16 +75,28 @@ public class Order {
         }
     }
 
-    //==조회 로직==//
     /**
-     * 전체 주문 가격 조회
+     * 주문 금액 확정: 상품 합계와 할인 금액을 저장한다.
+     * 할인은 0 이상, 상품 합계 이하로 제한한다 (결제 금액이 음수가 되지 않게).
      */
-    public int getTotalPrice() {
-        int totalPrice = 0;
+    public void applyPricing(int discount) {
+        this.totalPrice = calculateItemsTotal();
+        this.discountAmount = Math.max(0, Math.min(discount, this.totalPrice));
+    }
+
+    //==조회 로직==//
+    /** 주문 상품들의 금액 합계 (저장된 값이 아니라 항목에서 계산한다) */
+    public int calculateItemsTotal() {
+        int total = 0;
         for (OrderItem orderItem : orderItems) {
-            totalPrice += orderItem.getTotalPrice();
+            total += orderItem.getTotalPrice();
         }
-        return totalPrice;
+        return total;
+    }
+
+    /** 실제 결제할 금액 */
+    public int getFinalPrice() {
+        return totalPrice - discountAmount;
     }
 
 }

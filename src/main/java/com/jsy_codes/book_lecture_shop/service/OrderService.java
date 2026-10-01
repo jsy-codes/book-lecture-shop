@@ -66,8 +66,7 @@ public class OrderService {
         for (OrderItem orderItem : orderItems) {
             order.addOrderItem(orderItem);
         }
-        int totalPrice = order.getTotalPrice();
-        int discountPrice = getDiscount(user, totalPrice);
+        order.applyPricing(getDiscount(user, order.calculateItemsTotal()));
         order.setStatus(OrderStatus.ORDER);
 
        // user.updatedBalance(totalPrice-discountPrice);
