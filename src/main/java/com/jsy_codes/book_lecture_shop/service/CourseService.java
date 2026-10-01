@@ -1,5 +1,6 @@
 package com.jsy_codes.book_lecture_shop.service;
 
+import com.jsy_codes.book_lecture_shop.exception.ResourceNotFoundException;
 import com.jsy_codes.book_lecture_shop.domain.User;
 import com.jsy_codes.book_lecture_shop.domain.course.Course;
 import com.jsy_codes.book_lecture_shop.domain.post.category.CategoryType;
@@ -24,7 +25,7 @@ public class CourseService {
 
     public Course getCourse(Long id) {
         return courseRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Course not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("강의", id));
     }
 
     public void publish(Long id) {

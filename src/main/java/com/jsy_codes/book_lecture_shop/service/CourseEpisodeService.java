@@ -1,5 +1,6 @@
 package com.jsy_codes.book_lecture_shop.service;
 
+import com.jsy_codes.book_lecture_shop.exception.ResourceNotFoundException;
 import com.jsy_codes.book_lecture_shop.domain.course.Course;
 import com.jsy_codes.book_lecture_shop.domain.course.CourseEpisode;
 import com.jsy_codes.book_lecture_shop.repository.CourseEpisodeRepository;
@@ -20,7 +21,7 @@ public class CourseEpisodeService {
 
     public CourseEpisode addEpisode(Long courseId, String title, int order, String youtubeUrl) {
         Course course = courseRepository.findById(courseId)
-                .orElseThrow(() -> new IllegalArgumentException("Course not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("강의", courseId));
 
         CourseEpisode episode = CourseEpisode.create(course, title, order, youtubeUrl);
         return episodeRepository.save(episode);
@@ -32,7 +33,7 @@ public class CourseEpisodeService {
     public CourseEpisode findByIdAndCourseId(Long courseId,Long episodeId) {
         // 리포지토리의 인자 순서는 (episodeId, courseId)다
         return episodeRepository.findByIdAndCourseId(episodeId, courseId)
-                .orElseThrow(() -> new IllegalArgumentException("Episode not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("회차", episodeId));
     }
 
 }

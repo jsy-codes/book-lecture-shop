@@ -1,5 +1,6 @@
 package com.jsy_codes.book_lecture_shop.service;
 
+import com.jsy_codes.book_lecture_shop.exception.ResourceNotFoundException;
 import com.jsy_codes.book_lecture_shop.domain.*;
 
 import com.jsy_codes.book_lecture_shop.domain.item.Item;
@@ -36,7 +37,7 @@ public class OrderService {
         //엔티티 조회
         User user = userRepository.findById(userId);
         Item item = itemRepository.findById(itemId)
-                .orElseThrow(() -> new RuntimeException("item not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("상품", itemId));
 
         //배송정보 생성
         Delivery delivery = new Delivery();
@@ -82,6 +83,9 @@ public class OrderService {
     public void cancelOrder(Long orderId) {
         //주문 엔티티 조회
         Order order = orderRepository.findById(orderId);
+        if (order == null) {
+            throw new ResourceNotFoundException("주문", orderId);
+        }
         //주문 취소
         order.cancel();
         //수강권 회수 (같은 트랜잭션). 취소된 상태가 반영된 뒤에 호출해야 한다
@@ -98,7 +102,7 @@ public class OrderService {
         //주문 엔티티 조회..
         Order order = orderRepository.findById(orderId);
         if (order == null) {
-            throw new IllegalArgumentException("order not found: " + orderId);
+            throw new ResourceNotFoundException("주문", orderId);
         }
         //주문자 본인만 취소할 수 있다.
         if (!order.getUser().getId().equals(requesterId)) {

@@ -22,7 +22,6 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
 
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
@@ -111,11 +110,10 @@ class CoursePlayerIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    @DisplayName("구매한 강의 URL에 다른 강의의 에피소드 ID를 넣어도 그 에피소드는 재생되지 않는다")
-    void doesNotPlayEpisodeOfAnotherCourse() {
-        assertThatThrownBy(() ->
-                mockMvc.perform(get("/courses/{c}/play/{e}", courseA.getId(), episodeB.getId()).with(user(buyer))))
-                .hasRootCauseInstanceOf(IllegalArgumentException.class)
-                .hasRootCauseMessage("Episode not found");
+    @DisplayName("구매한 강의 URL에 다른 강의의 에피소드 ID를 넣어도 그 에피소드는 재생되지 않고 404가 된다")
+    void doesNotPlayEpisodeOfAnotherCourse() throws Exception {
+        mockMvc.perform(get("/courses/{c}/play/{e}", courseA.getId(), episodeB.getId()).with(user(buyer)))
+                .andExpect(status().isNotFound())
+                .andExpect(view().name("error/404"));
     }
 }

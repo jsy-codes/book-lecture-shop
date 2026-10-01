@@ -1,5 +1,6 @@
 package com.jsy_codes.book_lecture_shop.service;
 
+import com.jsy_codes.book_lecture_shop.exception.ResourceNotFoundException;
 import com.jsy_codes.book_lecture_shop.domain.item.Book;
 import com.jsy_codes.book_lecture_shop.domain.item.Item;
 import com.jsy_codes.book_lecture_shop.repository.ItemRepository;
@@ -25,7 +26,7 @@ public class ItemService {
     @Transactional
     public void updateItem(Long itemId, String name, int price, int stockQuantity) {
         Item item = itemRepository.findById(itemId)
-                        .orElseThrow(() -> new IllegalArgumentException("Item not found"));
+                        .orElseThrow(() -> new ResourceNotFoundException("상품", itemId));
         item.setName(name);
         item.setPrice(price);
         item.setStockQuantity(stockQuantity);
@@ -37,7 +38,7 @@ public class ItemService {
 
     public Item findById(Long itemId) {
         return itemRepository.findById(itemId)
-                .orElseThrow(() -> new IllegalArgumentException("Item not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("상품", itemId));
     }
 
 

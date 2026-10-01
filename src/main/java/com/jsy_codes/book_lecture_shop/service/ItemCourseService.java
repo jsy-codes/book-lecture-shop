@@ -1,5 +1,6 @@
 package com.jsy_codes.book_lecture_shop.service;
 
+import com.jsy_codes.book_lecture_shop.exception.ResourceNotFoundException;
 import com.jsy_codes.book_lecture_shop.domain.course.Course;
 import com.jsy_codes.book_lecture_shop.domain.course.ItemCourse;
 import com.jsy_codes.book_lecture_shop.domain.item.Book;
@@ -22,11 +23,11 @@ public class ItemCourseService {
     @Transactional
     public void assignBooksToCourse(Long courseId, List<Long> bookIds) {
         Course course = courseRepository.findById(courseId)
-                .orElseThrow(() -> new IllegalArgumentException("Course not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("강의", courseId));
         int order = 1;
         for (Long bookId : bookIds) {
             Item item = itemRepository.findById(bookId)
-                    .orElseThrow(() -> new IllegalArgumentException("Book not found"));
+                    .orElseThrow(() -> new ResourceNotFoundException("상품", bookId));
             ItemCourse itemCourse = ItemCourse.create(course, item, order++);
             itemCourseRepository.save(itemCourse);
 

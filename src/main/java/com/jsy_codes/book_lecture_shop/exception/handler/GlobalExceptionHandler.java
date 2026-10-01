@@ -1,10 +1,13 @@
 package com.jsy_codes.book_lecture_shop.exception.handler;
 
+import com.jsy_codes.book_lecture_shop.exception.NotEnoughStockException;
+import com.jsy_codes.book_lecture_shop.exception.ResourceNotFoundException;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.bind.annotation.ResponseStatus;
 
 @ControllerAdvice
 public class GlobalExceptionHandler {
@@ -13,5 +16,21 @@ public class GlobalExceptionHandler {
     public String handleAccessDenied(AccessDeniedException e, Model model) {
         model.addAttribute("errorMessage", e.getMessage());
         return "error/alert.html"; // 또는 redirect
+    }
+
+    /** 없는 대상 요청 -> 404 */
+    @ExceptionHandler(ResourceNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public String handleNotFound(ResourceNotFoundException e, Model model) {
+        model.addAttribute("errorMessage", e.getMessage());
+        return "error/404";
+    }
+
+    /** 재고 부족은 서버 오류가 아니라 요청이 현재 상태와 충돌하는 것 -> 409 */
+    @ExceptionHandler(NotEnoughStockException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public String handleNotEnoughStock(NotEnoughStockException e, Model model) {
+        model.addAttribute("errorMessage", "재고가 부족합니다.");
+        return "error/alert.html";
     }
 }

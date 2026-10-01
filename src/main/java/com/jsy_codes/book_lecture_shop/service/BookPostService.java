@@ -1,5 +1,6 @@
 package com.jsy_codes.book_lecture_shop.service;
 
+import com.jsy_codes.book_lecture_shop.exception.ResourceNotFoundException;
 import com.jsy_codes.book_lecture_shop.domain.User;
 import com.jsy_codes.book_lecture_shop.domain.item.Book;
 import com.jsy_codes.book_lecture_shop.domain.post.BookPost;
@@ -95,7 +96,7 @@ public class BookPostService {
 
     public BookPost getBookPostById(Long id) {
         return bookPostRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("해당 게시글 없음 id=" + id));
+                .orElseThrow(() -> new ResourceNotFoundException("게시글", id));
     }
 
     public List<BookPost> getBookPostList(CategoryType categoryType) {
@@ -107,7 +108,7 @@ public class BookPostService {
 
     public void deleteBookPost(User user, Long id) {
         BookPost post = bookPostRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("post not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("게시글", id));
 
         if (user.getRole() != Role.ADMIN) {
             throw new org.springframework.security.access.AccessDeniedException("삭제 권한 없음");
