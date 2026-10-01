@@ -31,4 +31,12 @@ public interface BookPostRepository extends JpaRepository<BookPost, Long> {
         ORDER BY bp.createdAt DESC
         """)
     Page<BookPost> findActiveBookPosts(Pageable pageable);
+
+    @Query("""
+        SELECT bp FROM BookPost bp
+        WHERE bp.deletedAt IS NULL
+          AND bp.categoryType = :categoryType
+        ORDER BY bp.createdAt DESC
+        """)
+    Page<BookPost> findActiveBookPostsByCategoryType(@Param("categoryType") CategoryType categoryType, Pageable pageable);
 }

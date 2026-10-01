@@ -40,7 +40,7 @@ public class BookPostController {
 
         Page<BookPost> notices;
         Pageable pageable = PageRequest.of(page, 10);
-        notices = bookPostService.findActiveBookPosts(pageable);
+        notices = bookPostService.findActiveBookPosts(categoryType, pageable);
 
 
         model.addAttribute("notices", notices);

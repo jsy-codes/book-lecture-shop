@@ -121,4 +121,12 @@ public class BookPostService {
 
         return bookPostRepository.findActiveBookPosts(pageable);
     }
+
+    /** categoryType이 null이면 전체, 아니면 해당 카테고리만 조회한다 */
+    public Page<BookPost> findActiveBookPosts(CategoryType categoryType, Pageable pageable) {
+        if (categoryType == null) {
+            return bookPostRepository.findActiveBookPosts(pageable);
+        }
+        return bookPostRepository.findActiveBookPostsByCategoryType(categoryType, pageable);
+    }
 }
