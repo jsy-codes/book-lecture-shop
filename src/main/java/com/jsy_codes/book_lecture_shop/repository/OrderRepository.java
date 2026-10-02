@@ -42,7 +42,7 @@ public class OrderRepository {
                                         "  and o.status = :status",Long.class)
                                         .setParameter("userid",userId)
                                         .setParameter("bookIds",bookIds)
-                                        .setParameter("status", OrderStatus.ORDER)
+                                        .setParameter("status", OrderStatus.PAID)
                                         .getSingleResult();
         return count > 0;
 

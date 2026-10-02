@@ -67,7 +67,9 @@ public class OrderService {
             order.addOrderItem(orderItem);
         }
         order.applyPricing(getDiscount(user, order.calculateItemsTotal()));
-        order.setStatus(OrderStatus.ORDER);
+        // 결제 단계가 생기기 전까지는 주문 즉시 결제 완료로 본다 (4단계에서 결제 완료 시점으로 분리)
+        order.setStatus(OrderStatus.PENDING_PAYMENT);
+        order.markPaid();
 
        // user.updatedBalance(totalPrice-discountPrice);
        // user.setOrderCount(User.getOrderCount()+1);

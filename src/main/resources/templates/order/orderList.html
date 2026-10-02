@@ -54,7 +54,7 @@
                 <td th:text="${item.status}"></td>
                 <td th:text="${item.orderDate}"></td>
                 <td>
-                    <form th:if="${item.status.name() == 'ORDER'}"
+                    <form th:if="${item.status.name() == 'PAID'}"
                           th:action="@{/orders/{id}/cancel(id=${item.id})}" method="post">
                         <button type="submit" class="btn btn-danger">CANCEL</button>
                     </form>

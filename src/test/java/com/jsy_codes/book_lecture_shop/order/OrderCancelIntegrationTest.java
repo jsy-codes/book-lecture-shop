@@ -63,7 +63,7 @@ class OrderCancelIntegrationTest extends IntegrationTestBase {
                 .andExpect(view().name("error/alert.html"))
                 .andExpect(model().attribute("errorMessage", "본인의 주문만 취소할 수 있습니다."));
 
-        assertThat(statusOf(orderId)).isEqualTo(OrderStatus.ORDER);
+        assertThat(statusOf(orderId)).isEqualTo(OrderStatus.PAID);
         assertThat(stockOf(itemId)).isEqualTo(stockAfterOrder);
     }
 
@@ -80,7 +80,7 @@ class OrderCancelIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/orders"));
 
-        assertThat(statusOf(orderId)).isEqualTo(OrderStatus.CANCEL);
+        assertThat(statusOf(orderId)).isEqualTo(OrderStatus.CANCELED);
         assertThat(stockOf(itemId)).isEqualTo(stockBefore);
     }
 
@@ -93,6 +93,24 @@ class OrderCancelIntegrationTest extends IntegrationTestBase {
         mockMvc.perform(post("/orders/{id}/cancel", orderId).with(user(owner)))
                 .andExpect(status().isForbidden());
 
-        assertThat(statusOf(orderId)).isEqualTo(OrderStatus.ORDER);
+        assertThat(statusOf(orderId)).isEqualTo(OrderStatus.PAID);
+    }
+
+    @Test
+    @DisplayName("이미 취소된 주문을 다시 취소 요청하면 409이고 재고가 중복 복구되지 않는다")
+    void cancelTwiceIsConflictAndStockIsRestoredOnce() throws Exception {
+        CustomUserDetails owner = login("user1@bookify.com");
+        Long itemId = seedItemId();
+        int stockBefore = stockOf(itemId);
+        Long orderId = orderService.order(owner.getUserId(), itemId, 2);
+
+        mockMvc.perform(post("/orders/{id}/cancel", orderId).with(user(owner)).with(csrf()))
+                .andExpect(status().is3xxRedirection());
+        mockMvc.perform(post("/orders/{id}/cancel", orderId).with(user(owner)).with(csrf()))
+                .andExpect(status().isConflict())
+                .andExpect(view().name("error/alert.html"));
+
+        assertThat(statusOf(orderId)).isEqualTo(OrderStatus.CANCELED);
+        assertThat(stockOf(itemId)).isEqualTo(stockBefore);
     }
 }

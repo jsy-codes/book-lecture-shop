@@ -2,6 +2,7 @@ package com.jsy_codes.book_lecture_shop.domain;
 
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.jsy_codes.book_lecture_shop.exception.InvalidOrderStateException;
 import jakarta.persistence.*;
 import lombok.*;
 import java.time.LocalDateTime;
@@ -37,7 +38,7 @@ public class Order {
     private Delivery delivery;
 
     @Enumerated(EnumType.STRING)
-    private OrderStatus status; //주문상태 [ORDER, CANCELLED]
+    private OrderStatus status; //주문상태 [PENDING_PAYMENT, PAID, CANCELED]
 
     private LocalDateTime orderDate;
 
@@ -67,13 +68,25 @@ public class Order {
      */
     public void cancel() {
         if (delivery.getStatus() == DeliveryStatus.COMP) {
-            throw new IllegalStateException("이미 배송완료된 상품은 취소가 불가능합니다.");
+            throw new InvalidOrderStateException("이미 배송완료된 상품은 취소가 불가능합니다.");
         }
-
-        this.setStatus(OrderStatus.CANCEL);
+        // 이미 취소된 주문이면 여기서 막힌다. 막지 않으면 재고가 한 번 더 복구된다.
+        transitionTo(OrderStatus.CANCELED);
         for (OrderItem orderItem : orderItems) {
             orderItem.cancel();
         }
+    }
+
+    /** 결제 완료 처리 */
+    public void markPaid() {
+        transitionTo(OrderStatus.PAID);
+    }
+
+    private void transitionTo(OrderStatus next) {
+        if (status == null || !status.canTransitionTo(next)) {
+            throw new InvalidOrderStateException("주문 상태를 " + status + "에서 " + next + "(으)로 바꿀 수 없습니다.");
+        }
+        this.status = next;
     }
 
     /**
