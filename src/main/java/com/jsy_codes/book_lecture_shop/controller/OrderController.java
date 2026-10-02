@@ -5,10 +5,12 @@ import com.jsy_codes.book_lecture_shop.domain.Order;
 import com.jsy_codes.book_lecture_shop.domain.User;
 import com.jsy_codes.book_lecture_shop.domain.course.Course;
 import com.jsy_codes.book_lecture_shop.domain.item.Item;
+import com.jsy_codes.book_lecture_shop.exception.InvalidOrderRequestException;
 import com.jsy_codes.book_lecture_shop.repository.OrderSearch;
 import com.jsy_codes.book_lecture_shop.security.CustomUserDetails;
 import com.jsy_codes.book_lecture_shop.service.CourseService;
 import com.jsy_codes.book_lecture_shop.service.ItemService;
+import com.jsy_codes.book_lecture_shop.service.OrderLine;
 import com.jsy_codes.book_lecture_shop.service.OrderService;
 import com.jsy_codes.book_lecture_shop.service.UserService;
 import lombok.RequiredArgsConstructor;
@@ -40,10 +42,17 @@ public class OrderController {
     }
     @PostMapping("/order")
     public String order(@AuthenticationPrincipal CustomUserDetails userDetails,
-                        @RequestParam("itemId") Long itemId,
-                        @RequestParam("count") int count) {
-
-        orderService.order(userDetails.getUserId(), itemId, count);
+                        @RequestParam("itemId") List<Long> itemIds,
+                        @RequestParam("count") List<Integer> counts) {
+        // 같은 이름의 파라미터를 여러 개 보내면 여러 상품 주문이 된다 (itemId=1&count=2&itemId=5&count=1)
+        if (itemIds.size() != counts.size()) {
+            throw new InvalidOrderRequestException("상품과 수량의 개수가 맞지 않습니다.");
+        }
+        List<OrderLine> lines = new ArrayList<>();
+        for (int i = 0; i < itemIds.size(); i++) {
+            lines.add(new OrderLine(itemIds.get(i), counts.get(i)));
+        }
+        orderService.order(userDetails.getUserId(), lines);
         return "redirect:/orders";
     }
 

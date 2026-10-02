@@ -1,5 +1,6 @@
 package com.jsy_codes.book_lecture_shop.exception.handler;
 
+import com.jsy_codes.book_lecture_shop.exception.InvalidOrderRequestException;
 import com.jsy_codes.book_lecture_shop.exception.InvalidOrderStateException;
 import com.jsy_codes.book_lecture_shop.exception.NotEnoughStockException;
 import com.jsy_codes.book_lecture_shop.exception.ResourceNotFoundException;
@@ -25,6 +26,14 @@ public class GlobalExceptionHandler {
     public String handleNotFound(ResourceNotFoundException e, Model model) {
         model.addAttribute("errorMessage", e.getMessage());
         return "error/404";
+    }
+
+    /** 잘못된 주문 요청 값 -> 400 */
+    @ExceptionHandler(InvalidOrderRequestException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public String handleInvalidOrderRequest(InvalidOrderRequestException e, Model model) {
+        model.addAttribute("errorMessage", e.getMessage());
+        return "error/alert.html";
     }
 
     /** 현재 주문 상태에서 할 수 없는 동작 -> 409 */
