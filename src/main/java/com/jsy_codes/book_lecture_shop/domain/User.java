@@ -39,8 +39,10 @@ public class User {
 
     @JsonIgnore
     @OneToMany(mappedBy = "user")
+    @Builder.Default
     private List<Order> orders = new ArrayList<>();
 
+    @Builder.Default
     private int orderCount = 0;  // 주문 횟수 저장
 
     private LocalDateTime createdAt;

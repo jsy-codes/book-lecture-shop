@@ -47,4 +47,15 @@ class OrderPricingTest {
         assertThat(order.getDiscountAmount()).isZero();
         assertThat(order.getFinalPrice()).isEqualTo(1000);
     }
+
+    @Test
+    @DisplayName("빌더로 만든 User/Order도 컬렉션과 기본값이 초기화되어 있다")
+    void builderKeepsFieldDefaults() {
+        User user = User.builder().email("u@test.com").password("pw").build();
+        Order order = Order.builder().build();
+
+        assertThat(user.getOrders()).isNotNull().isEmpty();
+        assertThat(user.getOrderCount()).isZero();
+        assertThat(order.getOrderItems()).isNotNull().isEmpty();
+    }
 }
