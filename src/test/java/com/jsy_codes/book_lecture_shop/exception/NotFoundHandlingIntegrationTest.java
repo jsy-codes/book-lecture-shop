@@ -29,7 +29,7 @@ class NotFoundHandlingIntegrationTest extends IntegrationTestBase {
     @Test
     @DisplayName("없는 상품을 주문하면 404")
     void orderMissingItemIs404() throws Exception {
-        mockMvc.perform(post("/order").with(user(login())).with(csrf())
+        mockMvc.perform(post("/orders").with(user(login())).with(csrf())
                         .param("itemId", String.valueOf(MISSING_ID))
                         .param("count", "1"))
                 .andExpect(status().isNotFound())

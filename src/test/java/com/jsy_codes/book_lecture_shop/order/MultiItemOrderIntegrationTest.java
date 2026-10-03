@@ -162,7 +162,7 @@ class MultiItemOrderIntegrationTest extends IntegrationTestBase {
     void controllerAcceptsMultipleLines() throws Exception {
         CustomUserDetails login = (CustomUserDetails) userDetailsService.loadUserByUsername("user1@bookify.com");
 
-        mockMvc.perform(post("/order").with(user(login)).with(csrf())
+        mockMvc.perform(post("/orders").with(user(login)).with(csrf())
                         .param("itemId", String.valueOf(bookA.getId()), String.valueOf(bookB.getId()))
                         .param("count", "1", "2"))
                 .andExpect(status().is3xxRedirection())
@@ -170,7 +170,7 @@ class MultiItemOrderIntegrationTest extends IntegrationTestBase {
         assertThat(stockOf(bookA)).isEqualTo(9);
         assertThat(stockOf(bookB)).isEqualTo(8);
 
-        mockMvc.perform(post("/order").with(user(login)).with(csrf())
+        mockMvc.perform(post("/orders").with(user(login)).with(csrf())
                         .param("itemId", String.valueOf(bookA.getId()), String.valueOf(bookB.getId()))
                         .param("count", "1"))
                 .andExpect(status().isBadRequest());

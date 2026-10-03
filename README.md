@@ -49,7 +49,7 @@ Docker Desktop이 켜져 있어야 합니다. 테스트가 Testcontainers로 MyS
 |---|---|---|
 | 0 | 정리와 보안 수정 | 완료 |
 | 1 | MySQL, Docker Compose, Flyway, Testcontainers, CI | 완료 |
-| 2 | 도메인 재설계 (장바구니, 다중 상품 주문, 주문 상태 머신, 할인) | 예정 |
+| 2 | 도메인 재설계 (수강권, 장바구니, 다중 상품 주문, 주문 상태 전이, 금액·할인 저장) | 완료 |
 | 3 | 재고 동시성 제어 (락 방식 비교, 수치화) | 예정 |
 | 4 | 결제 (멱등성, 보상 트랜잭션, 주문 만료) | 예정 |
 | 5 | 쿼리 성능 (N+1, 페이징, 인덱스) | 예정 |
@@ -66,14 +66,16 @@ Docker Desktop이 켜져 있어야 합니다. 테스트가 Testcontainers로 MyS
 - [x] DB 파일 커밋, DB 비밀번호 하드코딩, `gradlew` 실행 권한 없음
 - [x] 도서 상세 화면에 공지사항용 삭제 폼이 복사돼 있어 관리자 접속 시 500 에러 (폼 제거, 도서 삭제 기능은 단계 2에서 재구현)
 - [ ] 재고 차감에 락/`@Version`이 없어 동시 주문 시 초과 판매 가능 (단계 3에서 재현 테스트 후 해결)
-- [ ] 할인 금액을 계산만 하고 적용하지 않으며, `Order.totalPrice`가 저장되지 않음 (단계 2)
+- [x] 할인 금액을 계산만 하고 적용하지 않으며, `Order.totalPrice`가 저장되지 않음 → 주문 금액·할인 저장 (V5)
 - [ ] `OrderRepository.findAllByString`에 fetch join과 페이징이 없음 (단계 5)
 - [x] 테스트가 `contextLoads` 하나뿐 (Testcontainers 기반 보안 회귀 테스트 추가, 도메인 테스트는 이후 단계에서 보강)
 - [x] `ddl-auto: create` 사용 (Flyway + `validate`로 교체)
 - [x] 상단 메뉴에 로그인 상태와 무관하게 로그인 버튼이 표시되고, 로그아웃 UI가 없음
 - [ ] `Review` 엔티티만 있고 Repository, Service, 화면이 없음 (미사용 코드)
-- [ ] 주문 URL이 `/order`와 `/orders`로 섞여 있음 (단계 2에서 정리)
-- [ ] 존재하지 않는 상품을 주문하면 `RuntimeException`으로 500 에러 페이지가 표시됨 (단계 2에서 예외 처리 정리)
+- [x] 주문 URL이 `/order`와 `/orders`로 섞여 있음 → `GET /orders/new`, `POST /orders`로 정리
+- [x] 존재하지 않는 상품을 주문하면 `RuntimeException`으로 500 에러 페이지가 표시됨 → 404/409/400으로 구분해 응답
 - [x] `BookPost.categoryType`이 숫자(ORDINAL)로 저장되던 문제 → STRING 전환 (V4 마이그레이션)
+- [ ] `AccessDeniedException`이 상태 코드 200 + 알림 페이지로 응답됨 (403으로 바꾸려면 기존 테스트도 함께 변경)
+- [ ] 도서 글쓰기 폼에 author 입력이 없어, 글쓰기로 만든 책의 `author`가 null일 가능성 (미확인)
 
 > 초과 판매는 코드상 가능하다는 판단이며, 아직 실제로 재현해보지 않았습니다.

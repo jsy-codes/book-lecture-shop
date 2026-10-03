@@ -41,7 +41,7 @@ class WebSecurityIntegrationTest extends IntegrationTestBase {
     @Test
     @DisplayName("로그인했어도 CSRF 토큰이 없는 POST 요청은 403으로 거부된다")
     void postWithoutCsrfTokenIsForbidden() throws Exception {
-        mockMvc.perform(post("/order")
+        mockMvc.perform(post("/orders")
                         .with(user(login("user2@bookify.com")))
                         .param("itemId", "1")
                         .param("count", "1"))
@@ -53,7 +53,7 @@ class WebSecurityIntegrationTest extends IntegrationTestBase {
     void postWithCsrfTokenSucceeds() throws Exception {
         Long itemId = itemRepository.findAll().get(0).getId();
 
-        mockMvc.perform(post("/order")
+        mockMvc.perform(post("/orders")
                         .with(user(login("user2@bookify.com")))
                         .with(csrf())
                         .param("itemId", String.valueOf(itemId))

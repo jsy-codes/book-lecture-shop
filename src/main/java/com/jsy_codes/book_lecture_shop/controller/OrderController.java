@@ -31,7 +31,7 @@ public class OrderController {
     private final ItemService itemService;
     private final CourseService courseService;
 
-    @GetMapping("/order")
+    @GetMapping("/orders/new")
     public String createForm(Model model) {
 
         List<Item> items = itemService.findItems();
@@ -40,7 +40,7 @@ public class OrderController {
 
         return "order/orderForm";
     }
-    @PostMapping("/order")
+    @PostMapping("/orders")
     public String order(@AuthenticationPrincipal CustomUserDetails userDetails,
                         @RequestParam("itemId") List<Long> itemIds,
                         @RequestParam("count") List<Integer> counts) {
