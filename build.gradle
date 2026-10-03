@@ -42,5 +42,24 @@ dependencies {
 }
 
 tasks.named('test') {
-	useJUnitPlatform()
+	useJUnitPlatform {
+		// 동시성 재현/비교 테스트는 오래 걸리고 결과(수치)를 보는 용도라 기본 test와 분리한다
+		excludeTags 'concurrency'
+	}
+}
+
+// ./gradlew concurrencyTest : 동시 주문 시 재고 정합성 재현/비교 테스트만 실행하고 측정 결과를 출력한다
+tasks.register('concurrencyTest', Test) {
+	group = 'verification'
+	description = '재고 동시성 재현/비교 테스트(@Tag("concurrency"))를 실행한다.'
+	testClassesDirs = sourceSets.test.output.classesDirs
+	classpath = sourceSets.test.runtimeClasspath
+	useJUnitPlatform {
+		includeTags 'concurrency'
+	}
+	testLogging {
+		showStandardStreams = true
+		events 'passed', 'failed'
+	}
+	outputs.upToDateWhen { false }   // 결과가 같아도 항상 다시 실행한다
 }

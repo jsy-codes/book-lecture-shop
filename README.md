@@ -37,6 +37,12 @@ IntelliJ에서는 `BookLectureShopApplication`을 실행하면 됩니다. 앱은
 ./gradlew test
 ```
 
+재고 동시성 재현/비교 테스트(`@Tag("concurrency")`)는 오래 걸리고 수치를 보는 용도라 기본 `test`에서 제외되어 있습니다. 따로 실행합니다.
+
+```bash
+./gradlew concurrencyTest
+```
+
 Docker Desktop이 켜져 있어야 합니다. 테스트가 Testcontainers로 MySQL 8.0 컨테이너를 직접 띄우므로 로컬 DB(`docker compose`)와는 무관하게 실행됩니다. GitHub Actions(`.github/workflows/ci.yml`)에서도 같은 테스트가 푸시마다 실행됩니다.
 
 ## 설계 결정 (ADR)
