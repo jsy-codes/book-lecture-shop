@@ -1,0 +1,70 @@
+<!DOCTYPE HTML>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/header :: header" />
+<body>
+
+<div class="container">
+    <div th:replace="fragments/bodyHeader :: bodyHeader"/>
+
+    <h3 class="mt-4">장바구니</h3>
+
+    <p th:if="${#lists.isEmpty(cartItems)}">장바구니가 비어 있습니다.</p>
+
+    <table class="table table-striped" th:if="${!#lists.isEmpty(cartItems)}">
+        <thead>
+        <tr>
+            <th>상품</th>
+            <th>가격</th>
+            <th>수량</th>
+            <th>금액</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="ci : ${cartItems}">
+            <td th:text="${ci.item.name}"></td>
+            <td th:text="${ci.item.price}"></td>
+            <td>
+                <form th:action="@{/cart/items/{id}(id=${ci.item.id})}" method="post" class="d-flex">
+                    <input type="number" name="quantity" min="1" th:value="${ci.quantity}" class="form-control form-control-sm" style="width: 80px;">
+                    <button type="submit" class="btn btn-sm btn-outline-primary ms-1">변경</button>
+                </form>
+            </td>
+            <td th:text="${ci.item.price * ci.quantity}"></td>
+            <td>
+                <form th:action="@{/cart/items/{id}/delete(id=${ci.item.id})}" method="post">
+                    <button type="submit" class="btn btn-sm btn-danger">삭제</button>
+                </form>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+
+    <div th:if="${!#lists.isEmpty(cartItems)}" class="d-flex justify-content-between align-items-center mb-4">
+        <strong>합계: <span th:text="${total}">0</span>원</strong>
+        <form th:action="@{/cart/checkout}" method="post">
+            <button type="submit" class="btn btn-primary">주문하기</button>
+        </form>
+    </div>
+
+    <h5>상품 담기</h5>
+    <form th:action="@{/cart/items}" method="post" class="row g-2">
+        <div class="col-auto">
+            <select name="itemId" class="form-control">
+                <option th:each="item : ${items}" th:value="${item.id}" th:text="${item.name}"/>
+            </select>
+        </div>
+        <div class="col-auto">
+            <input type="number" name="quantity" value="1" min="1" class="form-control" style="width: 90px;">
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-outline-primary">담기</button>
+        </div>
+    </form>
+
+    <br/>
+    <div th:replace="fragments/footer :: footer" />
+</div>
+
+</body>
+</html>
