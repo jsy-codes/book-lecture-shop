@@ -5,7 +5,7 @@ import com.jsy_codes.book_lecture_shop.exception.ResourceNotFoundException;
 import com.jsy_codes.book_lecture_shop.domain.*;
 
 import com.jsy_codes.book_lecture_shop.domain.item.Item;
-import com.jsy_codes.book_lecture_shop.repository.ItemRepository;
+import com.jsy_codes.book_lecture_shop.service.stock.StockStrategy;
 import com.jsy_codes.book_lecture_shop.repository.UserRepository;
 import com.jsy_codes.book_lecture_shop.repository.OrderRepository;
 import com.jsy_codes.book_lecture_shop.repository.OrderSearch;
@@ -26,7 +26,7 @@ public class OrderService {
 
     private final OrderRepository orderRepository;
     private final UserRepository userRepository;
-    private final ItemRepository itemRepository;
+    private final StockStrategy stockStrategy;
     private final EnrollmentService enrollmentService;
 
     public int getDiscount(User User,int price){ return orderRepository.discount(User,price); }
@@ -55,13 +55,9 @@ public class OrderService {
         delivery.setAddress(user.getAddress());
         delivery.setStatus(DeliveryStatus.READY);
 
-        //주문상품 생성 (상품 ID 순서로 처리한다. 재고 락을 도입하면 같은 순서로 잠가야 교착 상태를 피할 수 있다)
+        //주문상품 생성 (상품 ID 순서로 처리한다. 락을 쓰는 방식에서 잠금 순서를 일정하게 해 교착 상태를 피한다)
         OrderItem[] orderItems = merged.stream()
-                .map(line -> {
-                    Item item = itemRepository.findById(line.itemId())
-                            .orElseThrow(() -> new ResourceNotFoundException("상품", line.itemId()));
-                    return OrderItem.createOrderItem(item, item.getPrice(), line.count());
-                })
+                .map(line -> stockStrategy.reserve(line.itemId(), line.count()))
                 .toArray(OrderItem[]::new);
 
         //주문 생성
