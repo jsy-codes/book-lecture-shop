@@ -77,6 +77,10 @@ class StockOversellReproductionTest extends IntegrationTestBase {
 
         String report = report(rounds);
         System.out.println(report);
+        // 콘솔 출력이 잘리거나 깨져도 결과를 잃지 않도록 UTF-8 파일로도 남긴다 (build/ 아래라 git에 올라가지 않는다)
+        java.nio.file.Files.createDirectories(java.nio.file.Path.of("build"));
+        java.nio.file.Files.writeString(java.nio.file.Path.of("build", "concurrency-report.txt"), report,
+                java.nio.charset.StandardCharsets.UTF_8);
 
         List<String> violations = new ArrayList<>();
         for (Round round : rounds) {
