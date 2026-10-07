@@ -78,12 +78,15 @@ abstract class StockConcurrencyTestBase extends IntegrationTestBase {
         User buyer = userService.findByEmail("user1@bookify.com");
         User author = userService.findByEmail("admin@bookify.com");
 
+        // 워밍업: 첫 라운드는 커넥션 풀/클래스 로딩이 덜 데워진 상태라 다른 라운드와 비교할 수 없다. 집계에서 제외한다.
+        Round warmUp = runRound(0, jdbc, buyer.getId(), author);
+
         List<Round> rounds = new ArrayList<>();
         for (int r = 1; r <= ROUNDS; r++) {
             rounds.add(runRound(r, jdbc, buyer.getId(), author));
         }
 
-        String report = report(rounds);
+        String report = report(warmUp, rounds);
         System.out.println(report);
         // 콘솔 출력이 잘리거나 깨져도 결과를 잃지 않도록 UTF-8 파일로도 남긴다 (build/ 아래라 git에 올라가지 않는다)
         java.nio.file.Files.createDirectories(java.nio.file.Path.of("build"));
@@ -146,7 +149,21 @@ abstract class StockConcurrencyTestBase extends IntegrationTestBase {
         ready.await();
         long begin = System.nanoTime();
         start.countDown();
-        boolean finished = done.await(120, TimeUnit.SECONDS);
+        boolean finished = done.await(8, TimeUnit.SECONDS);
+        if (!finished) {
+            // 보통 수백 ms면 끝나는 라운드가 8초를 넘으면 무언가 막힌 것이다. 원인을 찾기 위해 풀 상태와 스레드 스택을 남긴다.
+            String diagnostics = diagnostics(round);
+            System.out.println(diagnostics);
+            try {
+                java.nio.file.Files.createDirectories(java.nio.file.Path.of("build"));
+                java.nio.file.Files.writeString(java.nio.file.Path.of("build", "concurrency-diagnostics-" + strategy() + ".txt"),
+                        diagnostics, java.nio.charset.StandardCharsets.UTF_8,
+                        java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+            } catch (java.io.IOException ignored) {
+                // 진단 저장 실패는 테스트 결과에 영향을 주지 않는다
+            }
+            finished = done.await(112, TimeUnit.SECONDS);
+        }
         long millis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - begin);
         pool.shutdownNow();
         assertThat(finished).as("라운드 " + round + "이 120초 안에 끝나야 한다").isTrue();
@@ -159,9 +176,44 @@ abstract class StockConcurrencyTestBase extends IntegrationTestBase {
         return new Round(round, success.get(), rejected.get(), new TreeMap<>(otherErrors), sold, finalStock, millis);
     }
 
-    private String report(List<Round> rounds) {
+    /** 커넥션 풀 상태와, 주문 스레드들이 어디서 멈춰 있는지를 (같은 스택끼리 묶어) 문자열로 만든다. */
+    private String diagnostics(int round) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(String.format("%n[진단] 라운드 %d가 8초 넘게 진행 중%n", round));
+        if (dataSource instanceof com.zaxxer.hikari.HikariDataSource hikari && hikari.getHikariPoolMXBean() != null) {
+            var pool = hikari.getHikariPoolMXBean();
+            sb.append(String.format("HikariPool: active=%d idle=%d total=%d threadsAwaitingConnection=%d%n",
+                    pool.getActiveConnections(), pool.getIdleConnections(), pool.getTotalConnections(),
+                    pool.getThreadsAwaitingConnection()));
+        }
+        Map<String, Integer> countBySignature = new java.util.LinkedHashMap<>();
+        Thread.getAllStackTraces().forEach((thread, stack) -> {
+            if (!thread.getName().startsWith("pool-")) {
+                return;
+            }
+            StringBuilder sig = new StringBuilder(thread.getState() + "\n");
+            int shown = 0;
+            for (StackTraceElement frame : stack) {
+                String cls = frame.getClassName();
+                if (cls.startsWith("com.jsy_codes") || cls.startsWith("com.zaxxer") || cls.startsWith("com.mysql")
+                        || cls.startsWith("org.hibernate.engine.jdbc") || cls.startsWith("org.springframework.transaction")) {
+                    sig.append("    ").append(frame).append('\n');
+                    if (++shown >= 10) {
+                        break;
+                    }
+                }
+            }
+            countBySignature.merge(sig.toString(), 1, Integer::sum);
+        });
+        countBySignature.forEach((sig, n) -> sb.append(String.format("-- 스레드 %d개%n%s", n, sig)));
+        return sb.toString();
+    }
+
+    private String report(Round warmUp, List<Round> rounds) {
         StringBuilder sb = new StringBuilder();
         sb.append(String.format("%n[재고 동시성: %s] 재고 %d, 동시 주문 %d건 x %d라운드%n", strategy(), INITIAL_STOCK, ATTEMPTS, ROUNDS));
+        sb.append(String.format("워밍업(집계 제외): 성공 %d, 재고부족 %d, 기타 오류 %s, %dms%n",
+                warmUp.success(), warmUp.rejected(), warmUp.otherErrors().isEmpty() ? "-" : warmUp.otherErrors(), warmUp.millis()));
         sb.append(String.format("%-6s %-6s %-8s %-10s %-9s %-10s %-8s %s%n",
                 "round", "성공", "재고부족", "DB판매수량", "최종재고", "초과판매", "ms", "기타 오류"));
         for (Round r : rounds) {
