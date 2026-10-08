@@ -42,6 +42,18 @@ public class OrderItem {
         return orderItem;
     }
 
+    /**
+     * 재고를 이미 DB에서 차감한 뒤(조건부 UPDATE) 주문상품만 만든다.
+     * 엔티티의 재고 필드를 건드리지 않으므로 플러시 때 오래된 재고 값으로 덮어쓰지 않는다.
+     */
+    public static OrderItem createOrderItemStockReserved(Item item, int orderPrice, int count) {
+        OrderItem orderItem = new OrderItem();
+        orderItem.setItem(item);
+        orderItem.setOrderPrice(orderPrice);
+        orderItem.setCount(count);
+        return orderItem;
+    }
+
     //==비즈니스 로직==//
     public void cancel() {
         getItem().addStock(count);
