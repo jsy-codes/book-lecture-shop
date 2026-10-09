@@ -26,6 +26,11 @@ public abstract class Item {
     private String name;
     private int price;
     private int stockQuantity;
+
+    /** 낙관적 락용 버전. 수정 시 UPDATE ... WHERE version = ? 로 충돌을 감지한다. */
+    @Version
+    private Long version;
+
     @OneToMany(mappedBy = "item", fetch = FetchType.LAZY)
     private List<ItemCourse> itemCourses= new ArrayList<>();
 

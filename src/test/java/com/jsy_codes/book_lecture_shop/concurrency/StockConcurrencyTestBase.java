@@ -52,13 +52,18 @@ abstract class StockConcurrencyTestBase extends IntegrationTestBase {
         return true;
     }
 
+    /** 주문 한 건을 넣는 방법. 충돌 시 재시도가 필요한 방식(낙관적 락)은 이 메서드를 재정의한다. */
+    void placeOrder(Long buyerId, Long itemId, AtomicInteger retries) throws Exception {
+        orderService.order(buyerId, itemId, 1);
+    }
+
     @Autowired OrderService orderService;
     @Autowired UserService userService;
     @Autowired ItemRepository itemRepository;
     @Autowired DataSource dataSource;
 
     record Round(int round, int success, int rejected, Map<String, Integer> otherErrors,
-                 int soldInDb, int finalStock, long millis) {
+                 int soldInDb, int finalStock, long millis, int retries) {
 
         /** DB에 기록된 판매 수량이 초기 재고를 넘었는가 */
         boolean oversold() {
@@ -122,6 +127,7 @@ abstract class StockConcurrencyTestBase extends IntegrationTestBase {
 
         AtomicInteger success = new AtomicInteger();
         AtomicInteger rejected = new AtomicInteger();
+        AtomicInteger retries = new AtomicInteger();
         Map<String, Integer> otherErrors = new java.util.concurrent.ConcurrentHashMap<>();
 
         ExecutorService pool = Executors.newFixedThreadPool(ATTEMPTS);
@@ -134,7 +140,7 @@ abstract class StockConcurrencyTestBase extends IntegrationTestBase {
                 ready.countDown();
                 try {
                     start.await();                           // 모든 스레드가 준비된 뒤 한꺼번에 출발한다
-                    orderService.order(buyerId, itemId, 1);
+                    placeOrder(buyerId, itemId, retries);
                     success.incrementAndGet();
                 } catch (NotEnoughStockException e) {
                     rejected.incrementAndGet();              // 재고 부족으로 거절 = 정상 동작
@@ -173,7 +179,7 @@ abstract class StockConcurrencyTestBase extends IntegrationTestBase {
         int finalStock = jdbc.queryForObject(
                 "SELECT stock_quantity FROM item WHERE item_id = ?", Integer.class, itemId);
 
-        return new Round(round, success.get(), rejected.get(), new TreeMap<>(otherErrors), sold, finalStock, millis);
+        return new Round(round, success.get(), rejected.get(), new TreeMap<>(otherErrors), sold, finalStock, millis, retries.get());
     }
 
     /** 커넥션 풀 상태와, 주문 스레드들이 어디서 멈춰 있는지를 (같은 스택끼리 묶어) 문자열로 만든다. */
@@ -214,12 +220,12 @@ abstract class StockConcurrencyTestBase extends IntegrationTestBase {
         sb.append(String.format("%n[재고 동시성: %s] 재고 %d, 동시 주문 %d건 x %d라운드%n", strategy(), INITIAL_STOCK, ATTEMPTS, ROUNDS));
         sb.append(String.format("워밍업(집계 제외): 성공 %d, 재고부족 %d, 기타 오류 %s, %dms%n",
                 warmUp.success(), warmUp.rejected(), warmUp.otherErrors().isEmpty() ? "-" : warmUp.otherErrors(), warmUp.millis()));
-        sb.append(String.format("%-6s %-6s %-8s %-10s %-9s %-10s %-8s %s%n",
-                "round", "성공", "재고부족", "DB판매수량", "최종재고", "초과판매", "ms", "기타 오류"));
+        sb.append(String.format("%-6s %-6s %-8s %-10s %-9s %-10s %-8s %-8s %s%n",
+                "round", "성공", "재고부족", "DB판매수량", "최종재고", "초과판매", "ms", "재시도", "기타 오류"));
         for (Round r : rounds) {
-            sb.append(String.format("%-6d %-6d %-8d %-10d %-9d %-10s %-8d %s%n",
+            sb.append(String.format("%-6d %-6d %-8d %-10d %-9d %-10s %-8d %-8d %s%n",
                     r.round(), r.success(), r.rejected(), r.soldInDb(), r.finalStock(),
-                    r.oversold() ? "예" : "아니오", r.millis(), r.otherErrors().isEmpty() ? "-" : r.otherErrors()));
+                    r.oversold() ? "예" : "아니오", r.millis(), r.retries(), r.otherErrors().isEmpty() ? "-" : r.otherErrors()));
         }
         long oversoldRounds = rounds.stream().filter(Round::oversold).count();
         long mismatchRounds = rounds.stream().filter(Round::stockMismatch).count();
