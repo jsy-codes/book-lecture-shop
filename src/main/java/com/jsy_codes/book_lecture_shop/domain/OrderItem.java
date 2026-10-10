@@ -15,7 +15,7 @@ import static jakarta.persistence.FetchType.LAZY;
 public class OrderItem {
 
 
-    @Id @GeneratedValue
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "order_item_id")
     private Long id;
 
