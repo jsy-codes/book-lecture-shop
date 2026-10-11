@@ -48,6 +48,7 @@ Docker Desktop이 켜져 있어야 합니다. 테스트가 Testcontainers로 MyS
 ## 설계 결정 (ADR)
 
 - [ADR-0001 상품 모델: 책 판매 + 수강권(Enrollment) 저장](docs/adr/0001-product-and-enrollment-model.md)
+- [ADR-0002 재고 차감은 비관적 락으로 (4가지 방식 측정 비교, 커넥션 풀 고갈 발견)](docs/adr/0002-stock-concurrency.md)
 
 ## 로드맵
 
@@ -56,7 +57,7 @@ Docker Desktop이 켜져 있어야 합니다. 테스트가 Testcontainers로 MyS
 | 0 | 정리와 보안 수정 | 완료 |
 | 1 | MySQL, Docker Compose, Flyway, Testcontainers, CI | 완료 |
 | 2 | 도메인 재설계 (수강권, 장바구니, 다중 상품 주문, 주문 상태 전이, 금액·할인 저장) | 완료 |
-| 3 | 재고 동시성 제어 (락 방식 비교, 수치화) | 예정 |
+| 3 | 재고 동시성 제어 (락 방식 비교, 수치화) | 완료 |
 | 4 | 결제 (멱등성, 보상 트랜잭션, 주문 만료) | 예정 |
 | 5 | 쿼리 성능 (N+1, 페이징, 인덱스) | 예정 |
 | 6 | 수강권과 진도 | 예정 |
@@ -71,7 +72,9 @@ Docker Desktop이 켜져 있어야 합니다. 테스트가 Testcontainers로 MyS
 - [x] CSRF 전체 비활성화, 역할 기반 URL 인가 규칙 없음
 - [x] DB 파일 커밋, DB 비밀번호 하드코딩, `gradlew` 실행 권한 없음
 - [x] 도서 상세 화면에 공지사항용 삭제 폼이 복사돼 있어 관리자 접속 시 500 에러 (폼 제거, 도서 삭제 기능은 단계 2에서 재구현)
-- [ ] 재고 차감에 락/`@Version`이 없어 동시 주문 시 초과 판매 가능 (단계 3에서 재현 테스트 후 해결)
+- [x] 재고 차감에 락/`@Version`이 없어 동시 주문 시 초과 판매 가능 (비관적 락 적용, [ADR-0002](docs/adr/0002-stock-concurrency.md))
+- [x] 동시 주문이 커넥션 풀 크기 이상이면 ID 시퀀스 테이블 때문에 풀이 고갈되어 30초 멈춤 (V9, ADR-0002)
+- [ ] 주문 취소(재고 복구, 이중 취소)와 수강권 INSERT, 장바구니 동시 추가의 동시성은 아직 다루지 않음
 - [x] 할인 금액을 계산만 하고 적용하지 않으며, `Order.totalPrice`가 저장되지 않음 → 주문 금액·할인 저장 (V5)
 - [ ] `OrderRepository.findAllByString`에 fetch join과 페이징이 없음 (단계 5)
 - [x] 테스트가 `contextLoads` 하나뿐 (Testcontainers 기반 보안 회귀 테스트 추가, 도메인 테스트는 이후 단계에서 보강)
