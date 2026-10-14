@@ -5,6 +5,7 @@ import com.jsy_codes.book_lecture_shop.exception.ResourceNotFoundException;
 import com.jsy_codes.book_lecture_shop.domain.*;
 
 import com.jsy_codes.book_lecture_shop.domain.item.Item;
+import com.jsy_codes.book_lecture_shop.repository.ItemRepository;
 import com.jsy_codes.book_lecture_shop.service.stock.StockStrategy;
 import com.jsy_codes.book_lecture_shop.repository.UserRepository;
 import com.jsy_codes.book_lecture_shop.repository.OrderRepository;
@@ -27,6 +28,7 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final UserRepository userRepository;
     private final StockStrategy stockStrategy;
+    private final ItemRepository itemRepository;
     private final EnrollmentService enrollmentService;
 
     public int getDiscount(User User,int price){ return orderRepository.discount(User,price); }
@@ -116,15 +118,7 @@ public class OrderService {
      */
     @Transactional
     public void cancelOrder(Long orderId) {
-        //주문 엔티티 조회
-        Order order = orderRepository.findById(orderId);
-        if (order == null) {
-            throw new ResourceNotFoundException("주문", orderId);
-        }
-        //주문 취소
-        order.cancel();
-        //수강권 회수 (같은 트랜잭션). 취소된 상태가 반영된 뒤에 호출해야 한다
-        enrollmentService.revokeForCancelledOrder(order);
+        cancel(orderId, false, null);
     }
 
     //검색
@@ -134,15 +128,32 @@ public class OrderService {
 
     @Transactional
     public void cancelOrder(Long orderId, Long requesterId) {
-        //주문 엔티티 조회..
-        Order order = orderRepository.findById(orderId);
+        cancel(orderId, true, requesterId);
+    }
+
+    /**
+     * 취소 공통 처리. enforceOwner가 true면 requesterId가 주문자와 같아야 한다(null이면 거부). false는 내부 호출용이다.
+     * <ol>
+     *   <li>주문 행을 먼저 잠근다. 같은 주문의 중복 취소는 여기서 한 줄로 서고, 뒤 요청은 CANCELED를 보고 409가 된다.</li>
+     *   <li>주문에 담긴 상품 행을 상품 ID 순서로 잠근다. 재고 복구가 같은 상품의 다른 주문/취소와 겹쳐도 갱신이 손실되지 않고,
+     *       주문 생성(상품 ID 순서로 잠금)과 잠금 순서가 같아 교착 상태가 생기지 않는다.</li>
+     * </ol>
+     */
+    private void cancel(Long orderId, boolean enforceOwner, Long requesterId) {
+        Order order = orderId == null ? null : orderRepository.findByIdForUpdate(orderId);
         if (order == null) {
             throw new ResourceNotFoundException("주문", orderId);
         }
         //주문자 본인만 취소할 수 있다.
-        if (!order.getUser().getId().equals(requesterId)) {
+        if (enforceOwner && !order.getUser().getId().equals(requesterId)) {
             throw new AccessDeniedException("본인의 주문만 취소할 수 있습니다.");
         }
+        //재고를 되돌릴 상품 행을 ID 순서로 잠근다 (이 시점에 처음 읽으므로 최신 재고를 본다)
+        order.getOrderItems().stream()
+                .map(orderItem -> orderItem.getItem().getId())
+                .distinct()
+                .sorted()
+                .forEach(itemRepository::findByIdForUpdate);
         //주문 취소
         order.cancel();
         //수강권 회수 (같은 트랜잭션). 취소된 상태가 반영된 뒤에 호출해야 한다

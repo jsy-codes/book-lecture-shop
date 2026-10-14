@@ -14,6 +14,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.TypedQuery;
 import java.util.ArrayList;
 import java.util.List;
@@ -57,6 +58,14 @@ public class OrderRepository {
 
     public Order findById(Long id) {
         return em.find(Order.class, id);
+    }
+
+    /**
+     * 취소처럼 주문 상태를 바꾸는 작업용: 주문 행을 SELECT ... FOR UPDATE로 잠그고 읽는다.
+     * 같은 주문에 대한 동시 요청이 한 줄로 서서, 뒤 요청은 앞 요청이 커밋한 최신 상태를 본다.
+     */
+    public Order findByIdForUpdate(Long id) {
+        return em.find(Order.class, id, LockModeType.PESSIMISTIC_WRITE);
     }
 
     public int discount(User user, int price) { return discountPolicy.discount(user, price); }
