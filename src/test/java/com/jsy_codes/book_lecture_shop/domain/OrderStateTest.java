@@ -31,7 +31,7 @@ class OrderStateTest {
     }
 
     @Test
-    @DisplayName("전이 규칙: 결제대기 -> 결제완료/취소, 결제완료 -> 취소, 취소는 끝 상태")
+    @DisplayName("전이 규칙: 결제대기 -> 결제완료/취소/만료, 결제완료 -> 취소, 취소와 만료는 끝 상태")
     void transitionMatrix() {
         assertThat(OrderStatus.PENDING_PAYMENT.canTransitionTo(OrderStatus.PAID)).isTrue();
         assertThat(OrderStatus.PENDING_PAYMENT.canTransitionTo(OrderStatus.CANCELED)).isTrue();
@@ -39,7 +39,10 @@ class OrderStateTest {
 
         assertThat(OrderStatus.PAID.canTransitionTo(OrderStatus.PENDING_PAYMENT)).isFalse();
         assertThat(OrderStatus.PAID.canTransitionTo(OrderStatus.PAID)).isFalse();
+        assertThat(OrderStatus.PENDING_PAYMENT.canTransitionTo(OrderStatus.EXPIRED)).isTrue();
+        assertThat(OrderStatus.PAID.canTransitionTo(OrderStatus.EXPIRED)).isFalse();
         assertThat(OrderStatus.CANCELED.allowedNext()).isEmpty();
+        assertThat(OrderStatus.EXPIRED.allowedNext()).isEmpty();
     }
 
     @Test
@@ -92,5 +95,49 @@ class OrderStateTest {
         assertThatThrownBy(order::cancel).isInstanceOf(InvalidOrderStateException.class);
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
         assertThat(book.getStockQuantity()).isEqualTo(7);
+    }
+
+    @Test
+    @DisplayName("결제 대기 주문을 만료시키면 EXPIRED가 되고 잡아 둔 재고가 복구된다")
+    void expireRestoresStock() {
+        Order order = pendingOrder();
+        assertThat(book.getStockQuantity()).isEqualTo(7);
+
+        order.expire();
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.EXPIRED);
+        assertThat(book.getStockQuantity()).isEqualTo(10);
+    }
+
+    @Test
+    @DisplayName("결제 완료나 취소된 주문, 이미 만료된 주문은 만료시킬 수 없고 재고도 그대로다")
+    void onlyPendingOrderCanExpire() {
+        Order paid = pendingOrder();
+        paid.markPaid();
+        assertThatThrownBy(paid::expire).isInstanceOf(InvalidOrderStateException.class);
+        assertThat(book.getStockQuantity()).isEqualTo(7);
+
+        Order expired = pendingOrder();
+        expired.expire();
+        int stockAfterFirstExpire = book.getStockQuantity();
+        assertThatThrownBy(expired::expire).isInstanceOf(InvalidOrderStateException.class);
+        assertThat(book.getStockQuantity()).isEqualTo(stockAfterFirstExpire);
+    }
+
+    @Test
+    @DisplayName("만료 시각이 지났을 때만 만료로 판단하고, 결제 완료 주문이나 만료 시각이 없는 주문은 만료가 아니다")
+    void isExpiredAt() {
+        java.time.LocalDateTime now = java.time.LocalDateTime.of(2026, 11, 29, 12, 0);
+        Order order = pendingOrder();
+
+        assertThat(order.isExpiredAt(now)).isFalse();            // 만료 시각 없음
+
+        order.setExpiresAt(now.plusMinutes(1));
+        assertThat(order.isExpiredAt(now)).isFalse();            // 아직 남음
+        assertThat(order.isExpiredAt(now.plusMinutes(1))).isTrue();   // 정각이면 만료
+        assertThat(order.isExpiredAt(now.plusMinutes(2))).isTrue();
+
+        order.markPaid();
+        assertThat(order.isExpiredAt(now.plusMinutes(2))).isFalse();  // 결제 완료
     }
 }

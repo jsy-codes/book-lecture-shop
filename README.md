@@ -49,6 +49,7 @@ Docker Desktop이 켜져 있어야 합니다. 테스트가 Testcontainers로 MyS
 
 - [ADR-0001 상품 모델: 책 판매 + 수강권(Enrollment) 저장](docs/adr/0001-product-and-enrollment-model.md)
 - [ADR-0002 재고 차감은 비관적 락으로 (4가지 방식 측정 비교, 커넥션 풀 고갈 발견)](docs/adr/0002-stock-concurrency.md)
+- [ADR-0003 결제: 재고 선점 -> 결제(트랜잭션 밖) -> 확정, 멱등성 키 (진행 중)](docs/adr/0003-payment-flow.md)
 
 ## 로드맵
 
@@ -58,7 +59,7 @@ Docker Desktop이 켜져 있어야 합니다. 테스트가 Testcontainers로 MyS
 | 1 | MySQL, Docker Compose, Flyway, Testcontainers, CI | 완료 |
 | 2 | 도메인 재설계 (수강권, 장바구니, 다중 상품 주문, 주문 상태 전이, 금액·할인 저장) | 완료 |
 | 3 | 재고 동시성 제어 (락 방식 비교, 수치화) | 완료 |
-| 4 | 결제 (멱등성, 보상 트랜잭션, 주문 만료) | 예정 |
+| 4 | 결제 (멱등성, 보상 트랜잭션, 주문 만료) | 진행 중 |
 | 5 | 쿼리 성능 (N+1, 페이징, 인덱스) | 예정 |
 | 6 | 수강권과 진도 | 예정 |
 

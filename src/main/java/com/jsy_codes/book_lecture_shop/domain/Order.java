@@ -38,9 +38,12 @@ public class Order {
     private Delivery delivery;
 
     @Enumerated(EnumType.STRING)
-    private OrderStatus status; //주문상태 [PENDING_PAYMENT, PAID, CANCELED]
+    private OrderStatus status; //주문상태 [PENDING_PAYMENT, PAID, CANCELED, EXPIRED]
 
     private LocalDateTime orderDate;
+
+    /** 이 시각까지 결제되지 않으면 만료된다. 결제 대기 주문에만 의미가 있고, 기존 주문은 비어 있다. */
+    private LocalDateTime expiresAt;
 
 
 
@@ -72,6 +75,19 @@ public class Order {
         }
         // 이미 취소된 주문이면 여기서 막힌다. 막지 않으면 재고가 한 번 더 복구된다.
         transitionTo(OrderStatus.CANCELED);
+        for (OrderItem orderItem : orderItems) {
+            orderItem.cancel();
+        }
+    }
+
+    /** 결제 기한이 지났는가: 결제 대기 상태이면서 만료 시각이 now 이하 */
+    public boolean isExpiredAt(LocalDateTime now) {
+        return status == OrderStatus.PENDING_PAYMENT && expiresAt != null && !now.isBefore(expiresAt);
+    }
+
+    /** 결제 기한 초과로 주문을 닫는다. 결제 대기 주문만 가능하고, 잡아 둔 재고를 되돌린다. */
+    public void expire() {
+        transitionTo(OrderStatus.EXPIRED);
         for (OrderItem orderItem : orderItems) {
             orderItem.cancel();
         }
