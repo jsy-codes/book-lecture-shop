@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -126,12 +127,19 @@ public class PaymentService {
     }
 
     private Settled settle(Long paymentId, PaymentResult result) {
-        Payment payment = paymentRepository.findById(paymentId).orElseThrow();
-        Order order = orderRepository.findByIdForUpdate(payment.getOrder().getId());
+        // 잠금 순서는 항상 주문 → 결제. 결제 행도 잠금 읽기로 가져와서 다른 경로(재확인 작업)가 먼저 확정했는지 정확히 본다.
+        Long orderId = paymentRepository.findOrderIdById(paymentId);
+        Order order = orderRepository.findByIdForUpdate(orderId);
+        Payment payment = paymentRepository.findByIdForUpdate(paymentId).orElseThrow();
         LocalDateTime now = LocalDateTime.now();
 
+        if (payment.getStatus() != PaymentStatus.REQUESTED && payment.getStatus() != PaymentStatus.UNKNOWN) {
+            return new Settled(outcomeOf(payment), null);   // 이미 다른 경로에서 확정됐다
+        }
         if (result == null) {
-            payment.markUnknown();
+            if (payment.getStatus() == PaymentStatus.REQUESTED) {
+                payment.markUnknown();
+            }
             return new Settled(outcomeOf(payment), null);
         }
         switch (result.outcome()) {
@@ -151,18 +159,95 @@ public class PaymentService {
         return new Settled(outcomeOf(payment), null);
     }
 
-    /** PG 승인을 취소하고 결제를 CANCELED로 만든다. PG 취소가 실패하면 APPROVED로 남겨 두고 로그를 남긴다. */
-    private void compensate(Long paymentId, String transactionId, TransactionTemplate tx) {
+    /**
+     * 요청한 지 minAge 넘게 UNKNOWN인 결제를 PG에 조회해서 확정한다.
+     * PG가 승인했으면 APPROVED(주문 PAID), 거절했으면 FAILED, 기록이 없으면 FAILED로 만든다.
+     * 승인됐는데 그 사이 주문이 닫혔으면 PG 승인을 취소한다.
+     * minAge는 "늦게 도착하는 요청"을 기다려 주는 유예 시간이다. 실제 PG에서는 PG의 요청 만료 시간보다 길어야 한다.
+     *
+     * @return 이번에 조회 결과를 반영한 결제 수
+     */
+    public int reconcileUnknownPayments(Duration minAge) {
+        TransactionTemplate tx = new TransactionTemplate(txManager);
+        int resolved = 0;
+        for (Long id : paymentRepository.findIdsByStatusAndRequestedAtBefore(
+                PaymentStatus.UNKNOWN, LocalDateTime.now().minus(minAge))) {
+            try {
+                if (reconcileOne(id, tx)) {
+                    resolved++;
+                }
+            } catch (RuntimeException e) {
+                log.error("UNKNOWN 결제 재확인 실패: paymentId={}", id, e);
+            }
+        }
+        return resolved;
+    }
+
+    private boolean reconcileOne(Long paymentId, TransactionTemplate tx) {
+        String key = tx.execute(status -> paymentRepository.findById(paymentId)
+                .filter(p -> p.getStatus() == PaymentStatus.UNKNOWN)
+                .map(Payment::getIdempotencyKey)
+                .orElse(null));
+        if (key == null) {
+            return false;   // 그 사이 다른 경로가 확정했다
+        }
+        PaymentResult result;
         try {
-            gateway.cancel(transactionId);
+            result = gateway.find(key);   // 트랜잭션 밖
+        } catch (PaymentGatewayTimeoutException e) {
+            log.warn("PG 조회 시간 초과, 다음 주기에 다시 시도: paymentId={}", paymentId);
+            return false;
+        }
+        Settled settled = tx.execute(status -> settle(paymentId, result));
+        if (settled.compensateTransactionId() != null) {
+            compensate(paymentId, settled.compensateTransactionId(), tx);
+        }
+        return true;
+    }
+
+    /**
+     * 승인 상태로 남았는데 주문은 취소/만료된 결제를 PG에서 취소한다.
+     * 보상 취소가 실패했거나, 결제된 주문을 취소한 경우(환불)가 여기에 해당한다. PG 취소는 여러 번 불러도 안전하다.
+     *
+     * @return 이번에 PG 취소까지 마친 결제 수
+     */
+    public int cancelApprovedPaymentsOnClosedOrders(Duration minAge) {
+        TransactionTemplate tx = new TransactionTemplate(txManager);
+        int canceled = 0;
+        for (Long id : paymentRepository.findApprovedIdsOnOrdersIn(
+                List.of(OrderStatus.CANCELED, OrderStatus.EXPIRED), LocalDateTime.now().minus(minAge))) {
+            try {
+                String transactionId = tx.execute(status -> paymentRepository.findById(id)
+                        .filter(p -> p.getStatus() == PaymentStatus.APPROVED)
+                        .map(Payment::getPgTransactionId)
+                        .orElse(null));
+                if (transactionId != null && compensate(id, transactionId, tx)) {
+                    canceled++;
+                }
+            } catch (RuntimeException e) {
+                log.error("승인 취소 재시도 실패: paymentId={}", id, e);
+            }
+        }
+        return canceled;
+    }
+
+    /** PG 승인을 취소하고 결제를 CANCELED로 만든다. PG 취소가 실패하면 APPROVED로 남겨 두고 false를 돌려준다 (주기 작업이 다시 시도). */
+    private boolean compensate(Long paymentId, String transactionId, TransactionTemplate tx) {
+        try {
+            gateway.cancel(transactionId);   // 트랜잭션 밖. 이미 취소된 거래에 다시 불러도 안전하다
         } catch (RuntimeException e) {
-            log.error("PG 승인 취소(보상) 실패: paymentId={}, transactionId={}", paymentId, transactionId, e);
-            return;
+            log.error("PG 승인 취소(보상) 실패, 나중에 다시 시도: paymentId={}, transactionId={}", paymentId, transactionId, e);
+            return false;
         }
         tx.executeWithoutResult(status -> {
-            Payment payment = paymentRepository.findById(paymentId).orElseThrow();
-            payment.cancel(LocalDateTime.now());
+            Long orderId = paymentRepository.findOrderIdById(paymentId);
+            orderRepository.findByIdForUpdate(orderId);
+            Payment payment = paymentRepository.findByIdForUpdate(paymentId).orElseThrow();
+            if (payment.getStatus() == PaymentStatus.APPROVED) {   // 다른 경로가 먼저 취소했을 수 있다
+                payment.cancel(LocalDateTime.now());
+            }
         });
+        return true;
     }
 
     private PaymentOutcome outcomeOf(Payment payment) {

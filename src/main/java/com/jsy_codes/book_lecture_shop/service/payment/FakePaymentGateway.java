@@ -38,6 +38,7 @@ public class FakePaymentGateway implements PaymentGateway {
 
     private volatile Behavior behavior = Behavior.OK;
     private volatile long latencyMillis = 0;
+    private volatile boolean cancelFails = false;
 
     @Override
     public PaymentResult approve(PaymentRequest request) {
@@ -70,6 +71,9 @@ public class FakePaymentGateway implements PaymentGateway {
 
     @Override
     public void cancel(String transactionId) {
+        if (cancelFails) {
+            throw new PaymentGatewayTimeoutException("PG 취소 요청 시간 초과");
+        }
         String key = keyByTransaction.get(transactionId);
         if (key == null) {
             return;
@@ -107,7 +111,13 @@ public class FakePaymentGateway implements PaymentGateway {
         return entry != null && entry.canceled();
     }
 
+    /** true면 cancel 호출이 시간 초과로 실패한다 (보상 취소 재시도 테스트용) */
+    public void setCancelFails(boolean cancelFails) {
+        this.cancelFails = cancelFails;
+    }
+
     public void reset() {
+        cancelFails = false;
         byKey.clear();
         keyByTransaction.clear();
         approvals.set(0);
