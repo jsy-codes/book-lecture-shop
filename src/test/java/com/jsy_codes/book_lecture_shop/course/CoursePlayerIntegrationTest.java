@@ -14,6 +14,7 @@ import com.jsy_codes.book_lecture_shop.service.ItemCourseService;
 import com.jsy_codes.book_lecture_shop.service.OrderService;
 import com.jsy_codes.book_lecture_shop.service.UserService;
 import com.jsy_codes.book_lecture_shop.support.IntegrationTestBase;
+import com.jsy_codes.book_lecture_shop.support.TestOrders;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,7 @@ class CoursePlayerIntegrationTest extends IntegrationTestBase {
     @Autowired ItemCourseService itemCourseService;
     @Autowired ItemRepository itemRepository;
     @Autowired OrderService orderService;
+    @Autowired TestOrders testOrders;
 
     private CustomUserDetails buyer;
     private Course courseA;      // 구매한 강의
@@ -62,7 +64,7 @@ class CoursePlayerIntegrationTest extends IntegrationTestBase {
         episodeA = episodeService.addEpisode(courseA.getId(), "A-1", 1, "https://www.youtube.com/watch?v=aaaaaaaaaaa");
         episodeB = episodeService.addEpisode(courseB.getId(), "B-1", 1, "https://www.youtube.com/watch?v=bbbbbbbbbbb");
 
-        orderIdA = orderService.order(buyer.getUserId(), bookA.getId(), 1);   // 강의 A만 구매
+        orderIdA = testOrders.orderAndPay(buyer.getUserId(), bookA.getId(), 1);   // 강의 A만 구매
     }
 
     private Book newBook(User author, String name) {

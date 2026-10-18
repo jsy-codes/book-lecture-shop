@@ -13,6 +13,7 @@ import com.jsy_codes.book_lecture_shop.service.ItemCourseService;
 import com.jsy_codes.book_lecture_shop.service.OrderService;
 import com.jsy_codes.book_lecture_shop.service.UserService;
 import com.jsy_codes.book_lecture_shop.support.IntegrationTestBase;
+import com.jsy_codes.book_lecture_shop.support.TestOrders;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,7 @@ class EnrollmentGrantRevokeIntegrationTest extends IntegrationTestBase {
     @Autowired ItemCourseService itemCourseService;
     @Autowired ItemRepository itemRepository;
     @Autowired OrderService orderService;
+    @Autowired TestOrders testOrders;
     @Autowired EnrollmentRepository enrollmentRepository;
 
     private User buyer;
@@ -69,7 +71,7 @@ class EnrollmentGrantRevokeIntegrationTest extends IntegrationTestBase {
         Book book = newBook("부여 테스트 책");
         Course course = newCourseLinkedTo(book);
 
-        orderService.order(buyer.getId(), book.getId(), 1);
+        testOrders.orderAndPay(buyer.getId(), book.getId(), 1);
 
         assertThat(enrollmentOf(course).getStatus()).isEqualTo(EnrollmentStatus.ACTIVE);
     }
@@ -80,7 +82,7 @@ class EnrollmentGrantRevokeIntegrationTest extends IntegrationTestBase {
         Book book = newBook("강의 없는 책");
         Course unrelatedCourse = newCourseLinkedTo(newBook("다른 책"));
 
-        orderService.order(buyer.getId(), book.getId(), 1);
+        testOrders.orderAndPay(buyer.getId(), book.getId(), 1);
 
         assertThat(enrollmentRepository.findByUserIdAndCourseId(buyer.getId(), unrelatedCourse.getId())).isEmpty();
     }
@@ -90,7 +92,7 @@ class EnrollmentGrantRevokeIntegrationTest extends IntegrationTestBase {
     void cancelRevokesEnrollment() {
         Book book = newBook("회수 테스트 책");
         Course course = newCourseLinkedTo(book);
-        Long orderId = orderService.order(buyer.getId(), book.getId(), 1);
+        Long orderId = testOrders.orderAndPay(buyer.getId(), book.getId(), 1);
 
         orderService.cancelOrder(orderId, buyer.getId());
 
@@ -105,8 +107,8 @@ class EnrollmentGrantRevokeIntegrationTest extends IntegrationTestBase {
         Book bookA = newBook("책 A");
         Book bookB = newBook("책 B");
         Course course = newCourseLinkedTo(bookA, bookB);   // 두 책 모두 같은 강의를 연다
-        Long orderA = orderService.order(buyer.getId(), bookA.getId(), 1);
-        Long orderB = orderService.order(buyer.getId(), bookB.getId(), 1);
+        Long orderA = testOrders.orderAndPay(buyer.getId(), bookA.getId(), 1);
+        Long orderB = testOrders.orderAndPay(buyer.getId(), bookB.getId(), 1);
 
         // 두 번째 주문에서 수강권을 또 만들었다면 유니크 제약(user_id, course_id) 위반으로 위 order()가 이미 실패했을 것이다
         orderService.cancelOrder(orderA, buyer.getId());
@@ -121,11 +123,11 @@ class EnrollmentGrantRevokeIntegrationTest extends IntegrationTestBase {
     void repurchaseReactivatesEnrollment() {
         Book book = newBook("재구매 테스트 책");
         Course course = newCourseLinkedTo(book);
-        Long firstOrder = orderService.order(buyer.getId(), book.getId(), 1);
+        Long firstOrder = testOrders.orderAndPay(buyer.getId(), book.getId(), 1);
         orderService.cancelOrder(firstOrder, buyer.getId());
         assertThat(enrollmentOf(course).getStatus()).isEqualTo(EnrollmentStatus.REVOKED);
 
-        orderService.order(buyer.getId(), book.getId(), 1);
+        testOrders.orderAndPay(buyer.getId(), book.getId(), 1);
 
         Enrollment enrollment = enrollmentOf(course);
         assertThat(enrollment.getStatus()).isEqualTo(EnrollmentStatus.ACTIVE);

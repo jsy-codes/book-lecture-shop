@@ -7,6 +7,7 @@ import com.jsy_codes.book_lecture_shop.security.CustomUserDetails;
 import com.jsy_codes.book_lecture_shop.security.CustomUserDetailsService;
 import com.jsy_codes.book_lecture_shop.service.OrderService;
 import com.jsy_codes.book_lecture_shop.support.IntegrationTestBase;
+import com.jsy_codes.book_lecture_shop.support.TestOrders;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +30,7 @@ class OrderCancelIntegrationTest extends IntegrationTestBase {
 
     @Autowired MockMvc mockMvc;
     @Autowired OrderService orderService;
+    @Autowired TestOrders testOrders;
     @Autowired OrderRepository orderRepository;
     @Autowired ItemRepository itemRepository;
     @Autowired CustomUserDetailsService userDetailsService;
@@ -55,7 +57,7 @@ class OrderCancelIntegrationTest extends IntegrationTestBase {
         CustomUserDetails owner = login("user1@bookify.com");
         CustomUserDetails attacker = login("user2@bookify.com");
         Long itemId = seedItemId();
-        Long orderId = orderService.order(owner.getUserId(), itemId, 1);
+        Long orderId = testOrders.orderAndPay(owner.getUserId(), itemId, 1);
         int stockAfterOrder = stockOf(itemId);
 
         mockMvc.perform(post("/orders/{id}/cancel", orderId).with(user(attacker)).with(csrf()))
@@ -73,7 +75,7 @@ class OrderCancelIntegrationTest extends IntegrationTestBase {
         CustomUserDetails owner = login("user1@bookify.com");
         Long itemId = seedItemId();
         int stockBefore = stockOf(itemId);
-        Long orderId = orderService.order(owner.getUserId(), itemId, 3);
+        Long orderId = testOrders.orderAndPay(owner.getUserId(), itemId, 3);
         assertThat(stockOf(itemId)).isEqualTo(stockBefore - 3);
 
         mockMvc.perform(post("/orders/{id}/cancel", orderId).with(user(owner)).with(csrf()))
@@ -88,7 +90,7 @@ class OrderCancelIntegrationTest extends IntegrationTestBase {
     @DisplayName("본인 주문이라도 CSRF 토큰이 없으면 취소되지 않는다")
     void cancelWithoutCsrfTokenIsForbidden() throws Exception {
         CustomUserDetails owner = login("user1@bookify.com");
-        Long orderId = orderService.order(owner.getUserId(), seedItemId(), 1);
+        Long orderId = testOrders.orderAndPay(owner.getUserId(), seedItemId(), 1);
 
         mockMvc.perform(post("/orders/{id}/cancel", orderId).with(user(owner)))
                 .andExpect(status().isForbidden());
@@ -102,7 +104,7 @@ class OrderCancelIntegrationTest extends IntegrationTestBase {
         CustomUserDetails owner = login("user1@bookify.com");
         Long itemId = seedItemId();
         int stockBefore = stockOf(itemId);
-        Long orderId = orderService.order(owner.getUserId(), itemId, 2);
+        Long orderId = testOrders.orderAndPay(owner.getUserId(), itemId, 2);
 
         mockMvc.perform(post("/orders/{id}/cancel", orderId).with(user(owner)).with(csrf()))
                 .andExpect(status().is3xxRedirection());

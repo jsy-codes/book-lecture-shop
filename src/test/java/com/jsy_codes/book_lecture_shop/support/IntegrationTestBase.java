@@ -11,6 +11,6 @@ import org.springframework.context.annotation.Import;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(TestcontainersConfig.class)
+@Import({TestcontainersConfig.class, TestOrders.class})
 public abstract class IntegrationTestBase {
 }

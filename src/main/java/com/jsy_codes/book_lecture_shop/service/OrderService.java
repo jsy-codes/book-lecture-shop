@@ -31,6 +31,10 @@ public class OrderService {
     private final ItemRepository itemRepository;
     private final EnrollmentService enrollmentService;
 
+    /** 주문 후 결제 기한. app.order.payment-timeout(ISO-8601, 예: PT15M)으로 바꾼다. */
+    @org.springframework.beans.factory.annotation.Value("${app.order.payment-timeout:PT15M}")
+    private java.time.Duration paymentTimeout = java.time.Duration.ofMinutes(15);
+
     public int getDiscount(User User,int price){ return orderRepository.discount(User,price); }
 
     /**
@@ -65,11 +69,8 @@ public class OrderService {
         //주문 생성
         Order order = createOrder(user, delivery, orderItems);
 
-        //주문 저장
+        //주문 저장. 결제 대기 상태로 만들고 재고는 이미 잡았다. 수강권은 결제가 끝나야 부여한다(PaymentService).
         orderRepository.save(order);
-
-        //주문한 책에 연결된 강의의 수강권 부여 (같은 트랜잭션)
-        enrollmentService.grantForOrder(order);
 
         return order.getId();
     }
@@ -103,9 +104,9 @@ public class OrderService {
             order.addOrderItem(orderItem);
         }
         order.applyPricing(getDiscount(user, order.calculateItemsTotal()));
-        // 결제 단계가 생기기 전까지는 주문 즉시 결제 완료로 본다 (4단계에서 결제 완료 시점으로 분리)
+        // 결제 대기로 시작한다. 기한 안에 결제되지 않으면 만료되어 잡아 둔 재고가 돌아온다 (ADR-0003)
         order.setStatus(OrderStatus.PENDING_PAYMENT);
-        order.markPaid();
+        order.setExpiresAt(LocalDateTime.now().plus(paymentTimeout));
 
        // user.updatedBalance(totalPrice-discountPrice);
        // user.setOrderCount(User.getOrderCount()+1);

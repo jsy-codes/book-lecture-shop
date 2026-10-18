@@ -17,6 +17,7 @@ import com.jsy_codes.book_lecture_shop.service.OrderLine;
 import com.jsy_codes.book_lecture_shop.service.OrderService;
 import com.jsy_codes.book_lecture_shop.service.UserService;
 import com.jsy_codes.book_lecture_shop.support.IntegrationTestBase;
+import com.jsy_codes.book_lecture_shop.support.TestOrders;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,6 +41,7 @@ class MultiItemOrderIntegrationTest extends IntegrationTestBase {
 
     @Autowired MockMvc mockMvc;
     @Autowired OrderService orderService;
+    @Autowired TestOrders testOrders;
     @Autowired UserService userService;
     @Autowired ItemRepository itemRepository;
     @Autowired CourseService courseService;
@@ -95,7 +97,7 @@ class MultiItemOrderIntegrationTest extends IntegrationTestBase {
     void ordersTwoItemsInOneOrder() {
         int ordersBefore = orderCountOf(buyer);
 
-        Long orderId = orderService.order(buyer.getId(),
+        Long orderId = testOrders.orderAndPay(buyer.getId(),
                 List.of(new OrderLine(bookA.getId(), 2), new OrderLine(bookB.getId(), 3)));
 
         assertThat(orderCountOf(buyer)).isEqualTo(ordersBefore + 1);
@@ -111,7 +113,7 @@ class MultiItemOrderIntegrationTest extends IntegrationTestBase {
     @Test
     @DisplayName("같은 상품을 여러 줄로 보내면 수량을 합쳐 한 항목으로 주문한다")
     void mergesDuplicateItems() {
-        Long orderId = orderService.order(buyer.getId(),
+        Long orderId = testOrders.orderAndPay(buyer.getId(),
                 List.of(new OrderLine(bookA.getId(), 2), new OrderLine(bookA.getId(), 3)));
 
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM order_item WHERE order_id = ?", Integer.class, orderId)).isEqualTo(1);

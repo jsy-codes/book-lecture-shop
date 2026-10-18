@@ -13,6 +13,7 @@ import com.jsy_codes.book_lecture_shop.service.ItemService;
 import com.jsy_codes.book_lecture_shop.service.OrderLine;
 import com.jsy_codes.book_lecture_shop.service.OrderService;
 import com.jsy_codes.book_lecture_shop.service.UserService;
+import com.jsy_codes.book_lecture_shop.service.payment.PaymentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -30,6 +31,7 @@ public class OrderController {
     private final UserService userService;
     private final ItemService itemService;
     private final CourseService courseService;
+    private final PaymentService paymentService;
 
     @GetMapping("/orders/new")
     public String createForm(Model model) {
@@ -79,6 +81,17 @@ public class OrderController {
     public String cancelOrder(@AuthenticationPrincipal CustomUserDetails userDetails,
                               @PathVariable("orderId") Long orderId) {
         orderService.cancelOrder(orderId, userDetails.getUserId());
+        return "redirect:/orders";
+    }
+
+    /**
+     * 결제. idempotencyKey는 결제 화면을 그릴 때 만든 값이라 같은 화면에서 버튼을 두 번 눌러도 같은 키로 들어온다.
+     */
+    @PostMapping("/orders/{orderId}/pay")
+    public String pay(@AuthenticationPrincipal CustomUserDetails userDetails,
+                      @PathVariable("orderId") Long orderId,
+                      @RequestParam("idempotencyKey") String idempotencyKey) {
+        paymentService.pay(userDetails.getUserId(), orderId, idempotencyKey);
         return "redirect:/orders";
     }
 }

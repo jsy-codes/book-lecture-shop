@@ -11,6 +11,7 @@ import com.jsy_codes.book_lecture_shop.service.ItemCourseService;
 import com.jsy_codes.book_lecture_shop.service.OrderService;
 import com.jsy_codes.book_lecture_shop.service.UserService;
 import com.jsy_codes.book_lecture_shop.support.IntegrationTestBase;
+import com.jsy_codes.book_lecture_shop.support.TestOrders;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -32,6 +33,7 @@ class EnrollmentAccessIntegrationTest extends IntegrationTestBase {
     @Autowired ItemCourseService itemCourseService;
     @Autowired ItemRepository itemRepository;
     @Autowired OrderService orderService;
+    @Autowired TestOrders testOrders;
     @Autowired EnrollmentService enrollmentService;
 
     private User buyer;
@@ -55,7 +57,7 @@ class EnrollmentAccessIntegrationTest extends IntegrationTestBase {
         course = courseService.createCourse(author, "접근 확인 테스트 강의", "부제", "설명", CategoryType.SQLD);
         itemCourseService.assignBooksToCourse(course.getId(), List.of(book.getId()));
 
-        orderId = orderService.order(buyer.getId(), book.getId(), 1);
+        orderId = testOrders.orderAndPay(buyer.getId(), book.getId(), 1);
     }
 
     private void setExpiresAt(LocalDateTime expiresAt) {

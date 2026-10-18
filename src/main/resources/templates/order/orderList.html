@@ -54,7 +54,13 @@
                 <td th:text="${item.status}"></td>
                 <td th:text="${item.orderDate}"></td>
                 <td>
-                    <form th:if="${item.status.name() == 'PAID'}"
+                    <form th:if="${item.status.name() == 'PENDING_PAYMENT'}"
+                          th:action="@{/orders/{id}/pay(id=${item.id})}" method="post">
+                        <!-- 화면을 그릴 때 만든 키라 같은 화면에서 두 번 눌러도 같은 결제 요청이다 -->
+                        <input type="hidden" name="idempotencyKey" th:value="${T(java.util.UUID).randomUUID()}"/>
+                        <button type="submit" class="btn btn-primary">PAY</button>
+                    </form>
+                    <form th:if="${item.status.name() == 'PAID' or item.status.name() == 'PENDING_PAYMENT'}"
                           th:action="@{/orders/{id}/cancel(id=${item.id})}" method="post">
                         <button type="submit" class="btn btn-danger">CANCEL</button>
                     </form>

@@ -2,6 +2,7 @@ package com.jsy_codes.book_lecture_shop.exception.handler;
 
 import com.jsy_codes.book_lecture_shop.exception.InvalidOrderRequestException;
 import com.jsy_codes.book_lecture_shop.exception.InvalidOrderStateException;
+import com.jsy_codes.book_lecture_shop.exception.InvalidPaymentStateException;
 import com.jsy_codes.book_lecture_shop.exception.NotEnoughStockException;
 import com.jsy_codes.book_lecture_shop.exception.ResourceNotFoundException;
 import org.springframework.http.HttpStatus;
@@ -40,6 +41,14 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InvalidOrderStateException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public String handleInvalidOrderState(InvalidOrderStateException e, Model model) {
+        model.addAttribute("errorMessage", e.getMessage());
+        return "error/alert.html";
+    }
+
+    /** 현재 결제 상태에서 할 수 없는 동작 -> 409 */
+    @ExceptionHandler(InvalidPaymentStateException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public String handleInvalidPaymentState(InvalidPaymentStateException e, Model model) {
         model.addAttribute("errorMessage", e.getMessage());
         return "error/alert.html";
     }
