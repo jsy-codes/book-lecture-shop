@@ -16,6 +16,7 @@ import org.springframework.util.StringUtils;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.TypedQuery;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -66,6 +67,17 @@ public class OrderRepository {
      */
     public Order findByIdForUpdate(Long id) {
         return em.find(Order.class, id, LockModeType.PESSIMISTIC_WRITE);
+    }
+
+    /** 결제 기한이 지난 결제 대기 주문의 id (오래된 순). 만료 작업이 한 번에 처리할 양을 limit으로 제한한다. */
+    public List<Long> findExpiredPendingOrderIds(LocalDateTime now, int limit) {
+        return em.createQuery("select o.id from Order o" +
+                        " where o.status = :status and o.expiresAt <= :now" +
+                        " order by o.expiresAt", Long.class)
+                .setParameter("status", OrderStatus.PENDING_PAYMENT)
+                .setParameter("now", now)
+                .setMaxResults(limit)
+                .getResultList();
     }
 
     public int discount(User user, int price) { return discountPolicy.discount(user, price); }
