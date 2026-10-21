@@ -44,7 +44,7 @@ dependencies {
 tasks.named('test') {
 	useJUnitPlatform {
 		// 동시성 재현/비교 테스트는 오래 걸리고 결과(수치)를 보는 용도라 기본 test와 분리한다
-		excludeTags 'concurrency'
+		excludeTags 'concurrency', 'performance'
 	}
 }
 
@@ -64,4 +64,22 @@ tasks.register('concurrencyTest', Test) {
 	defaultCharacterEncoding = 'UTF-8'   // Windows 콘솔에서 한글 로그가 깨지지 않게 한다
 	jvmArgs '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8'
 	outputs.upToDateWhen { false }   // 결과가 같아도 항상 다시 실행한다
+}
+
+// ./gradlew performanceTest : 조회 쿼리 수/응답 시간 측정 테스트(@Tag("performance"))만 실행하고 결과를 출력한다
+tasks.register('performanceTest', Test) {
+	group = 'verification'
+	description = '조회 성능 측정 테스트(@Tag("performance"))를 실행한다.'
+	testClassesDirs = sourceSets.test.output.classesDirs
+	classpath = sourceSets.test.runtimeClasspath
+	useJUnitPlatform {
+		includeTags 'performance'
+	}
+	testLogging {
+		showStandardStreams = true
+		events 'passed', 'failed'
+	}
+	defaultCharacterEncoding = 'UTF-8'
+	jvmArgs '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8'
+	outputs.upToDateWhen { false }
 }
