@@ -1,7 +1,9 @@
 package com.jsy_codes.book_lecture_shop.support;
 
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -84,23 +86,37 @@ public class PerfData {
                 + "values (?, ?, ?, ?, ?)", orderItems);
     }
 
-    /** 도서 게시글 count개를 넣는다. 카테고리는 번갈아 쓰고 10개 중 1개는 삭제(soft delete) 상태다. 최신 글이 앞선다. */
+    /**
+     * 도서 게시글 count개를 MySQL 안에서 재귀 쿼리로 한 번에 만든다 (수십만 건도 수 초).
+     * 카테고리는 번갈아 쓰고 10개 중 1개는 삭제(soft delete) 상태다. 번호가 클수록 오래된 글이다.
+     * itemIds는 createItems가 만든 연속 ID여야 한다(책 연결을 순환시킨다).
+     */
     public void createBookPosts(int count, List<Long> itemIds) {
         long base = nextId("post", "id");
-        LocalDateTime now = LocalDateTime.now();
-        List<Object[]> posts = new ArrayList<>();
-        List<Object[]> bookPosts = new ArrayList<>();
-        for (int i = 0; i < count; i++) {
-            long id = base + i;
-            Timestamp createdAt = Timestamp.valueOf(now.minusSeconds(i));
-            Timestamp deletedAt = i % 10 == 9 ? createdAt : null;
-            posts.add(new Object[]{id, "PERF 책 글 " + i, "PERF 내용 " + i, createdAt, deletedAt});
-            bookPosts.add(new Object[]{id, i % 2 == 0 ? "INFO_PROCESS" : "SQLD",
-                    itemIds.get(i % itemIds.size()), "/images/perf.png"});
-        }
-        jdbc.batchUpdate("insert into post (id, title, content, created_at, deleted_at) values (?, ?, ?, ?, ?)", posts);
-        jdbc.batchUpdate("insert into book_post (id, category_type, book_item_id, book_image_url) values (?, ?, ?, ?)",
-                bookPosts);
+        long firstItem = itemIds.get(0);
+        int itemCount = itemIds.size();
+        String seq = "with recursive seq(n) as (select 0 union all select n + 1 from seq where n < " + (count - 1) + ") ";
+        String insertPost = "insert into post (id, title, content, created_at, deleted_at) " + seq
+                + "select " + base + " + n, concat('PERF 책 글 ', n), concat('PERF 내용 ', n), "
+                + "timestampadd(second, -n, now(6)), "
+                + "if(n % 10 = 9, timestampadd(second, -n, now(6)), null) from seq";
+        String insertBookPost = "insert into book_post (id, category_type, book_item_id, book_image_url) " + seq
+                + "select " + base + " + n, if(n % 2 = 0, 'INFO_PROCESS', 'SQLD'), "
+                + firstItem + " + (n % " + itemCount + "), '/images/perf.png' from seq";
+        // cte_max_recursion_depth는 세션 설정이라 같은 커넥션에서 실행해야 한다
+        jdbc.execute((ConnectionCallback<Void>) con -> {
+            try (Statement st = con.createStatement()) {
+                st.execute("set session cte_max_recursion_depth = " + Math.max(count, 1000));
+                st.executeUpdate(insertPost);
+                st.executeUpdate(insertBookPost);
+            }
+            return null;
+        });
+    }
+
+    /** 방금 넣은 데이터로 MySQL 통계를 갱신한다. 안 하면 EXPLAIN과 실행 계획이 빈 테이블 기준으로 나온다. */
+    public void analyze() {
+        jdbc.queryForList("analyze table post, book_post, orders, order_item, item, users");
     }
 
     /** 이 클래스가 만든 모든 행을 지운다. 이전 실행이 중간에 끝났어도 안전하다. */
