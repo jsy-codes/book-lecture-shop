@@ -6,7 +6,7 @@
 <div class="container">
 
     <div th:replace="fragments/bodyHeader :: bodyHeader"/>
-    <tr th:if="${#lists.isEmpty(orders)}">
+    <tr th:if="${page.empty}">
         <td colspan="8" class="text-center">주문 내역이 없습니다.</td>
     </tr>
 
@@ -44,12 +44,12 @@
             </tr>
             </thead>
             <tbody>
-            <tr th:each="item : ${orders}">
+            <tr th:each="item : ${page.content}">
                 <td th:text="${item.id}"></td>
-                <td th:text="${item.user.name}"></td>
-                <td th:text="${item.orderItems[0].item.name}"></td>
-                <td th:text="${item.orderItems[0].orderPrice}"></td>
-                <td th:text="${item.orderItems[0].count}"></td>
+                <td th:text="${item.userName}"></td>
+                <td th:text="${item.itemName}"></td>
+                <td th:text="${item.orderPrice}"></td>
+                <td th:text="${item.count}"></td>
                 <td th:text="${item.finalPrice}"></td>
                 <td th:text="${item.status}"></td>
                 <td th:text="${item.orderDate}"></td>
@@ -69,6 +69,14 @@
 
             </tbody>
         </table>
+
+        <div th:if="${page.totalPages > 1}" class="text-center">
+            <a th:if="${page.hasPrevious()}"
+               th:href="@{/orders(page=${page.number - 1}, orderStatus=${orderSearch.orderStatus})}">이전</a>
+            <span th:text="${page.number + 1} + ' / ' + ${page.totalPages}"></span>
+            <a th:if="${page.hasNext()}"
+               th:href="@{/orders(page=${page.number + 1}, orderStatus=${orderSearch.orderStatus})}">다음</a>
+        </div>
     </div>
 
     <div th:replace="fragments/footer :: footer"/>

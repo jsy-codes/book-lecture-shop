@@ -11,3 +11,5 @@ spring:
     properties:
       hibernate:
         format_sql: true
+        # 지연 로딩이 일어날 때 id를 최대 100개씩 묶어 IN 쿼리 한 번으로 가져온다 (N+1을 ceil(N/100)번으로 줄이는 안전망)
+        default_batch_fetch_size: 100

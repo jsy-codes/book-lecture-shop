@@ -9,7 +9,11 @@ import com.jsy_codes.book_lecture_shop.repository.ItemRepository;
 import com.jsy_codes.book_lecture_shop.service.stock.StockStrategy;
 import com.jsy_codes.book_lecture_shop.repository.UserRepository;
 import com.jsy_codes.book_lecture_shop.repository.OrderRepository;
+import com.jsy_codes.book_lecture_shop.repository.OrderListRow;
+import com.jsy_codes.book_lecture_shop.repository.OrderQueryRepository;
 import com.jsy_codes.book_lecture_shop.repository.OrderSearch;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +30,7 @@ import java.util.TreeMap;
 public class OrderService {
 
     private final OrderRepository orderRepository;
+    private final OrderQueryRepository orderQueryRepository;
     private final UserRepository userRepository;
     private final StockStrategy stockStrategy;
     private final ItemRepository itemRepository;
@@ -123,8 +128,8 @@ public class OrderService {
     }
 
     //검색
-    public List<Order> findOrders(OrderSearch orderSearch) {
-        return orderRepository.findAllByString(orderSearch);
+    public Page<OrderListRow> findOrderRows(OrderSearch orderSearch, Pageable pageable) {
+        return orderQueryRepository.search(orderSearch, pageable);
     }
 
     @Transactional

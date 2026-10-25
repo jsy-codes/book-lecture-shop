@@ -6,6 +6,7 @@ import com.jsy_codes.book_lecture_shop.domain.User;
 import com.jsy_codes.book_lecture_shop.domain.course.Course;
 import com.jsy_codes.book_lecture_shop.domain.item.Item;
 import com.jsy_codes.book_lecture_shop.exception.InvalidOrderRequestException;
+import com.jsy_codes.book_lecture_shop.repository.OrderListRow;
 import com.jsy_codes.book_lecture_shop.repository.OrderSearch;
 import com.jsy_codes.book_lecture_shop.security.CustomUserDetails;
 import com.jsy_codes.book_lecture_shop.service.CourseService;
@@ -15,6 +16,8 @@ import com.jsy_codes.book_lecture_shop.service.OrderService;
 import com.jsy_codes.book_lecture_shop.service.UserService;
 import com.jsy_codes.book_lecture_shop.service.payment.PaymentService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -26,6 +29,8 @@ import java.util.List;
 @Controller
 @RequiredArgsConstructor
 public class OrderController {
+
+    private static final int ORDER_PAGE_SIZE = 20;
 
     private final OrderService orderService;
     private final UserService userService;
@@ -68,11 +73,14 @@ public class OrderController {
 //    }
 
     @GetMapping("/orders")
-    public String orderList(@AuthenticationPrincipal CustomUserDetails userDetails,@ModelAttribute("orderSearch") OrderSearch orderSearch, Model model) {
+    public String orderList(@AuthenticationPrincipal CustomUserDetails userDetails,
+                            @ModelAttribute("orderSearch") OrderSearch orderSearch,
+                            @RequestParam(value = "page", defaultValue = "0") int page,
+                            Model model) {
         orderSearch.setEmail(userDetails.getUsername());
-        List<Order> orders = orderService.findOrders(orderSearch);
+        Page<OrderListRow> orders = orderService.findOrderRows(orderSearch, PageRequest.of(Math.max(page, 0), ORDER_PAGE_SIZE));
 
-        model.addAttribute("orders", orders);
+        model.addAttribute("page", orders);
         return "order/orderList";
 
     }

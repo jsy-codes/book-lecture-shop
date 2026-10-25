@@ -15,8 +15,8 @@ import java.util.concurrent.Callable;
  */
 public class QueryStats {
 
-    /** statements: SQL 문 수, millis: 여러 번 잰 시간의 중앙값, bytes: 응답 크기 */
-    public record Sample(long statements, double millis, int bytes) {
+    /** statements: SQL 문 수, millis: 여러 번 잰 시간의 중앙값, bytes: 응답 크기(또는 반환 건수), entityLoads: 영속성 컨텍스트로 읽어 들인 엔티티 수 */
+    public record Sample(long statements, double millis, int bytes, long entityLoads) {
     }
 
     private final Statistics statistics;
@@ -32,6 +32,7 @@ public class QueryStats {
         request.call();
         List<Double> times = new ArrayList<>();
         long statements = 0;
+        long entityLoads = 0;
         int bytes = 0;
         for (int i = 0; i < runs; i++) {
             statistics.clear();
@@ -39,8 +40,9 @@ public class QueryStats {
             bytes = request.call();
             times.add((System.nanoTime() - begin) / 1_000_000.0);
             statements = statistics.getPrepareStatementCount();
+            entityLoads = statistics.getEntityLoadCount();
         }
         Collections.sort(times);
-        return new Sample(statements, times.get(times.size() / 2), bytes);
+        return new Sample(statements, times.get(times.size() / 2), bytes, entityLoads);
     }
 }
