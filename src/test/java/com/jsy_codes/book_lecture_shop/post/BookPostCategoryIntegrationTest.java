@@ -3,6 +3,7 @@ package com.jsy_codes.book_lecture_shop.post;
 import com.jsy_codes.book_lecture_shop.domain.item.Book;
 import com.jsy_codes.book_lecture_shop.domain.post.BookPost;
 import com.jsy_codes.book_lecture_shop.domain.post.category.CategoryType;
+import com.jsy_codes.book_lecture_shop.repository.BookPostListRow;
 import com.jsy_codes.book_lecture_shop.repository.BookPostRepository;
 import com.jsy_codes.book_lecture_shop.repository.ItemRepository;
 import com.jsy_codes.book_lecture_shop.security.CustomUserDetails;
@@ -11,7 +12,6 @@ import com.jsy_codes.book_lecture_shop.support.IntegrationTestBase;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.Page;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -54,8 +54,8 @@ class BookPostCategoryIntegrationTest extends IntegrationTestBase {
         MvcResult result = mockMvc.perform(get(url).with(user(login)))
                 .andExpect(status().isOk())
                 .andReturn();
-        Page<BookPost> page = (Page<BookPost>) result.getModelAndView().getModel().get("bookPosts");
-        return page.getContent().stream().map(BookPost::getTitle).toList();
+        List<BookPostListRow> rows = (List<BookPostListRow>) result.getModelAndView().getModel().get("bookPosts");
+        return rows.stream().map(BookPostListRow::title).toList();
     }
 
     @Test

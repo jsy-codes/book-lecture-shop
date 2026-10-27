@@ -4,6 +4,8 @@ import com.jsy_codes.book_lecture_shop.domain.User;
 import com.jsy_codes.book_lecture_shop.domain.post.BookPost;
 import com.jsy_codes.book_lecture_shop.domain.post.NoticePost;
 import com.jsy_codes.book_lecture_shop.domain.post.category.CategoryType;
+import com.jsy_codes.book_lecture_shop.repository.BookPostCursor;
+import com.jsy_codes.book_lecture_shop.repository.BookPostSlice;
 import com.jsy_codes.book_lecture_shop.domain.user.Role;
 import com.jsy_codes.book_lecture_shop.dto.BookPostDto;
 import com.jsy_codes.book_lecture_shop.security.CustomUserDetails;
@@ -27,6 +29,8 @@ import java.util.List;
 @AllArgsConstructor
 public class BookPostController {
 
+    private static final int BOOK_PAGE_SIZE = 10;
+
     private final BookPostService bookPostService;
     private final UserService userService;
     private final CourseService courseService;
@@ -35,17 +39,15 @@ public class BookPostController {
     @GetMapping("/books")
     public String books(@RequestParam(value = "categoryType",required = false) CategoryType categoryType,
                         @AuthenticationPrincipal CustomUserDetails customUserDetails,
-                        @RequestParam(defaultValue = "0") int page,
+                        @RequestParam(value = "cursor", required = false) String cursor,
                         Model model) {
 
-        Page<BookPost> notices;
-        Pageable pageable = PageRequest.of(page, 10);
-        notices = bookPostService.findActiveBookPosts(categoryType, pageable);
+        BookPostSlice slice = bookPostService.findBookPostSlice(
+                categoryType, BookPostCursor.parseOrNull(cursor), BOOK_PAGE_SIZE);
 
-
-        model.addAttribute("notices", notices);
-
-        model.addAttribute("bookPosts", notices);
+        model.addAttribute("bookPosts", slice.rows());
+        model.addAttribute("nextCursor", slice.nextCursor());
+        model.addAttribute("categoryType", categoryType);
         model.addAttribute("loginUser", customUserDetails.getUser());
         return "post/books/book-list";
     }

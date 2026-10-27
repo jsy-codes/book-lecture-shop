@@ -8,14 +8,15 @@ import com.jsy_codes.book_lecture_shop.domain.post.NoticePost;
 import com.jsy_codes.book_lecture_shop.domain.post.category.CategoryType;
 import com.jsy_codes.book_lecture_shop.domain.user.Role;
 import com.jsy_codes.book_lecture_shop.dto.BookPostDto;
+import com.jsy_codes.book_lecture_shop.repository.BookPostCursor;
+import com.jsy_codes.book_lecture_shop.repository.BookPostQueryRepository;
 import com.jsy_codes.book_lecture_shop.repository.BookPostRepository;
+import com.jsy_codes.book_lecture_shop.repository.BookPostSlice;
 import com.jsy_codes.book_lecture_shop.repository.ItemRepository;
 import com.jsy_codes.book_lecture_shop.repository.UserRepository;
 import com.jsy_codes.book_lecture_shop.security.SecurityUtil;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.nio.file.AccessDeniedException;
@@ -27,6 +28,7 @@ import java.util.List;
 public class BookPostService {
 
     private final BookPostRepository bookPostRepository;
+    private final BookPostQueryRepository bookPostQueryRepository;
     private final UserRepository userRepository;
     private final UserService userService;
     private final ItemService itemService;
@@ -117,16 +119,9 @@ public class BookPostService {
         post.delete();
     }
 
-    public Page<BookPost> findActiveBookPosts(Pageable pageable) {
-
-        return bookPostRepository.findActiveBookPosts(pageable);
-    }
-
-    /** categoryType이 null이면 전체, 아니면 해당 카테고리만 조회한다 */
-    public Page<BookPost> findActiveBookPosts(CategoryType categoryType, Pageable pageable) {
-        if (categoryType == null) {
-            return bookPostRepository.findActiveBookPosts(pageable);
-        }
-        return bookPostRepository.findActiveBookPostsByCategoryType(categoryType, pageable);
+    /** 도서 글 목록 한 페이지(keyset). categoryType이 null이면 전체, cursor가 null이면 첫 페이지. */
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    public BookPostSlice findBookPostSlice(CategoryType categoryType, BookPostCursor cursor, int size) {
+        return bookPostQueryRepository.searchAfter(categoryType, cursor, size);
     }
 }

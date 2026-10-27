@@ -36,7 +36,6 @@ class QueryPerformanceBaselineTest extends IntegrationTestBase {
 
     static final int[] ORDER_SIZES = {10, 100, 1000};
     static final int ITEMS_PER_ORDER = 3;
-    static final int POSTS = 300000;
     static final int RUNS = 5;
 
     @Autowired MockMvc mockMvc;
@@ -81,29 +80,9 @@ class QueryPerformanceBaselineTest extends IntegrationTestBase {
             rows.add(new Row("GET /orders/new", "상품 " + itemsNow + "개",
                     stats.measure(() -> request("/orders/new", user1), RUNS)));
 
-            // 3) 도서 게시글 목록: 앞쪽 페이지와 깊은 페이지, 카테고리 필터
-            data.createBookPosts(POSTS, itemIds);
-            data.analyze();
-            Integer active = jdbc.queryForObject("select count(*) from post where deleted_at is null and title like 'PERF %'",
-                    Integer.class);
-            String postsDetail = "글 " + POSTS + "개 (삭제 제외 " + active + "개), 페이지 크기 10";
-            rows.add(new Row("GET /books?page=0", postsDetail,
-                    stats.measure(() -> request("/books?page=0", user1), RUNS)));
-            rows.add(new Row("GET /books?page=15000", "깊은 페이지(offset 150000), " + postsDetail,
-                    stats.measure(() -> request("/books?page=15000", user1), RUNS)));
-            rows.add(new Row("GET /books?categoryType=SQLD&page=0", "카테고리 필터, " + postsDetail,
-                    stats.measure(() -> request("/books?categoryType=SQLD&page=0", user1), RUNS)));
-            rows.add(new Row("GET /books?categoryType=SQLD&page=7500", "카테고리 필터 + 깊은 페이지, " + postsDetail,
-                    stats.measure(() -> request("/books?categoryType=SQLD&page=7500", user1), RUNS)));
+            // (도서 게시글 목록 측정은 BookListStagesTest로 옮겼다. /books가 keyset 방식으로 바뀌어 이 시나리오의 URL이 더는 맞지 않는다)
 
             // 4) 실행 계획: 인덱스를 타는지, 정렬을 따로 하는지
-            appendExplain(explain, jdbc, "도서 글 목록 (깊은 페이지)",
-                    "explain select bp.id from book_post bp join post p on p.id = bp.id "
-                            + "where p.deleted_at is null order by p.created_at desc limit 10 offset 150000");
-            appendExplain(explain, jdbc, "도서 글 목록 + 카테고리",
-                    "explain select bp.id from book_post bp join post p on p.id = bp.id "
-                            + "where p.deleted_at is null and bp.category_type = 'SQLD' "
-                            + "order by p.created_at desc limit 10 offset 75000");
             appendExplain(explain, jdbc, "내 주문 목록",
                     "explain select o.id from orders o join users u on u.user_id = o.user_user_id "
                             + "where u.email = 'perf-orders-1000@test.local'");

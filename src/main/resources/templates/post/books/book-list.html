@@ -39,13 +39,18 @@
                                 <h5 class="card-title" th:text="${post.title}">책 제목</h5>
                                 <p class="card-text" th:text="${post.content}">책 설명</p>
                                 <p class="card-text">
-                                    <strong>가격:</strong> <span th:text="${post.book.price}">0</span>원<br>
-                                    <strong>재고:</strong> <span th:text="${post.book.stockQuantity}">0</span>권
+                                    <strong>가격:</strong> <span th:text="${post.price}">0</span>원<br>
+                                    <strong>재고:</strong> <span th:text="${post.stockQuantity}">0</span>권
                                 </p>
                             </div>
                         </div>
                     </a>
                 </div>
+            </div>
+
+            <div class="text-center mt-4" th:if="${nextCursor != null}">
+                <a class="btn btn-outline-primary"
+                   th:href="@{/books(categoryType=${categoryType}, cursor=${nextCursor})}">다음</a>
             </div>
 
             <div th:if="${bookPosts == null or #lists.isEmpty(bookPosts)}">
