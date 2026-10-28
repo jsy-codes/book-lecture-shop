@@ -9,6 +9,7 @@ import com.jsy_codes.book_lecture_shop.repository.BookPostRepository;
 import com.jsy_codes.book_lecture_shop.support.IntegrationTestBase;
 import com.jsy_codes.book_lecture_shop.support.PerfData;
 import com.jsy_codes.book_lecture_shop.support.QueryStats;
+import com.jsy_codes.book_lecture_shop.support.SqlCapture;
 import com.jsy_codes.book_lecture_shop.support.QueryStats.Sample;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
@@ -19,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -41,6 +43,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code ./gradlew performanceTest --tests "*BookListStagesTest"}
  */
 @Tag("performance")
+@TestPropertySource(properties =
+        "spring.jpa.properties.hibernate.session_factory.statement_inspector=com.jsy_codes.book_lecture_shop.support.SqlCapture")
 class BookListStagesTest extends IntegrationTestBase {
 
     static final int POSTS = 300000;
@@ -122,9 +126,21 @@ class BookListStagesTest extends IntegrationTestBase {
 
                     rows.add(new Row(indexState, c.label(), "4 keyset + DTO", stats.measure(inTx(tx,
                             () -> queryRepository.searchAfter(c.category(), cursor, PAGE).rows().size()), RUNS)));
+
+                    // 직접 SQL: ORDER BY를 post 테이블의 컬럼(created_at, id)만으로 구성한 쿼리. Hibernate 통계 밖이라 SQL 문 수는 0으로 나온다(실제 1)
+                    rows.add(new Row(indexState, c.label(), "5 keyset + 직접 SQL(post.id 정렬)", stats.measure(
+                            () -> nativeKeyset(jdbc, c.category(), cursor), RUNS)));
                 }
 
                 BookPostCursor deep = cursors.get(1);
+                Timestamp deepTs = Timestamp.valueOf(deep.createdAt());
+                // Hibernate가 실제로 보낸 SQL과 그 실행 계획 (위 단순화한 EXPLAIN과 비교하려고)
+                explainReal(explain, jdbc, tx, "인덱스 " + indexState + " / keyset 첫 페이지",
+                        () -> queryRepository.searchAfter(null, null, PAGE), List.of(11));
+                explainReal(explain, jdbc, tx, "인덱스 " + indexState + " / keyset 깊은 페이지",
+                        () -> queryRepository.searchAfter(null, deep, PAGE), List.of(deepTs, deepTs, deepTs, deep.id(), 11));
+                explainReal(explain, jdbc, tx, "인덱스 " + indexState + " / offset 깊은 페이지(목록+개수)",
+                        () -> queryRepository.searchByPage(null, PageRequest.of(15000, PAGE)), List.of(150000, 10));
                 appendExplain(explain, jdbc, "인덱스 " + indexState + " / offset 150,000",
                         "explain select bp.id from book_post bp join post p on p.id = bp.id "
                                 + "where p.deleted_at is null order by p.created_at desc, p.id desc limit 10 offset 150000");
@@ -168,6 +184,73 @@ class BookListStagesTest extends IntegrationTestBase {
         return list.size() + (int) (sink & 0);
     }
 
+    private SqlAndArgs nativeKeysetSql(CategoryType category, BookPostCursor cursor) {
+        StringBuilder sql = new StringBuilder("select bp.id, p.title, p.content, bp.book_image_url, i.price, i.stock_quantity, p.created_at "
+                + "from post p join book_post bp on bp.id = p.id join item i on i.item_id = bp.book_item_id "
+                + "where p.deleted_at is null");
+        List<Object> args = new ArrayList<>();
+        if (category != null) {
+            sql.append(" and bp.category_type = ?");
+            args.add(category.name());
+        }
+        if (cursor != null) {
+            Timestamp ts = Timestamp.valueOf(cursor.createdAt());
+            sql.append(" and p.created_at <= ? and (p.created_at < ? or (p.created_at = ? and p.id < ?))");
+            args.add(ts);
+            args.add(ts);
+            args.add(ts);
+            args.add(cursor.id());
+        }
+        sql.append(" order by p.created_at desc, p.id desc limit 11");
+        return new SqlAndArgs(sql.toString(), args.toArray());
+    }
+
+    private record SqlAndArgs(String sql, Object[] args) {
+    }
+
+    private int nativeKeyset(JdbcTemplate jdbc, CategoryType category, BookPostCursor cursor) {
+        SqlAndArgs q = nativeKeysetSql(category, cursor);
+        return Math.min(jdbc.queryForList(q.sql(), q.args()).size(), PAGE);
+    }
+
+    private List<Long> nativeKeysetIds(JdbcTemplate jdbc, CategoryType category, BookPostCursor cursor) {
+        SqlAndArgs q = nativeKeysetSql(category, cursor);
+        return jdbc.queryForList(q.sql(), q.args()).stream().limit(PAGE)
+                .map(r -> ((Number) r.get("id")).longValue()).toList();
+    }
+
+    /** action이 보낸 SELECT 문장을 그대로 출력하고, 바인딩 값을 채워 EXPLAIN한다. 값 개수가 맞지 않으면 문장만 출력한다. */
+    private void explainReal(StringBuilder sb, JdbcTemplate jdbc, TransactionTemplate tx, String title,
+                             Runnable action, List<Object> params) {
+        SqlCapture.start();
+        tx.executeWithoutResult(status -> action.run());
+        List<String> sqls = SqlCapture.stop();
+        sb.append(String.format("%n[REAL SQL] %s%n", title));
+        for (String sql : sqls) {
+            if (!sql.trim().toLowerCase().startsWith("select")) {
+                continue;
+            }
+            String oneLine = sql.replaceAll("\\s+", " ").trim();
+            sb.append("  ").append(oneLine).append(System.lineSeparator());
+            long marks = oneLine.chars().filter(ch -> ch == '?').count();
+            String literal = oneLine;
+            if (marks == params.size()) {
+                for (Object p : params) {
+                    String v = p instanceof Timestamp ? "'" + p + "'" : String.valueOf(p);
+                    literal = literal.replaceFirst("\\?", java.util.regex.Matcher.quoteReplacement(v));
+                }
+            } else if (marks != 0) {
+                sb.append("  (바인딩 값 개수가 달라 EXPLAIN 생략)").append(System.lineSeparator());
+                continue;
+            }
+            sb.append(String.format("  %-6s %-10s %-34s %-9s %s%n", "table", "type", "key", "rows", "Extra"));
+            for (Map<String, Object> r : jdbc.queryForList("explain " + literal)) {
+                sb.append(String.format("  %-6s %-10s %-34s %-9s %s%n",
+                        r.get("table"), r.get("type"), r.get("key"), r.get("rows"), r.get("Extra")));
+            }
+        }
+    }
+
     private BookPostCursor cursorBefore(JdbcTemplate jdbc, CategoryType category, int offset) {
         String cond = category == null ? "" : " and bp.category_type = '" + category.name() + "'";
         return jdbc.queryForObject("select p.id, p.created_at from post p join book_post bp on bp.id = p.id "
@@ -192,6 +275,7 @@ class BookListStagesTest extends IntegrationTestBase {
                         .rows().stream().map(BookPostListRow::id).toList();
                 assertThat(entityIds).as(c.label() + " 엔티티 vs offset DTO").isEqualTo(dtoIds).hasSize(PAGE);
                 assertThat(keysetIds).as(c.label() + " offset vs keyset").isEqualTo(dtoIds);
+                assertThat(nativeKeysetIds(new JdbcTemplate(dataSource), c.category(), cursor)).as(c.label() + " keyset vs 직접 SQL").isEqualTo(dtoIds);
             });
         }
     }
