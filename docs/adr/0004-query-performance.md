@@ -152,13 +152,67 @@ o      ref    fk_orders_user     1000  Backward index scan; Using index
 **결정**: 주문 목록은 DTO 조회(3)로 확정한다. 동적 조건(이메일, 상태)은 QueryDSL `where(null 가능 조건...)`으로 바꿨다.
 `default_batch_fetch_size: 100`은 DTO를 쓰지 않는 다른 지연 로딩의 안전망으로 전역에 남긴다.
 
+## 도서 글 목록 개선 결과
+
+`BookListStagesTest`, 글 30만 개, 페이지 크기 10, 트랜잭션 안에서 개수 쿼리까지 포함한 5회 중앙값(ms)이다.
+"직접 SQL"은 정렬 컬럼을 모두 `post` 테이블에서 가져오는 SQL이다. 아래 4, 5번은 같은 keyset 조건이고 쿼리 작성 방식만 다르다.
+
+| 방식 | SQL 문 | 첫 페이지 (없음 / 있음) | 깊은 페이지 offset 150,000 (없음 / 있음) | SQLD 깊은 페이지 offset 75,000 (없음 / 있음) |
+|---|---|---|---|---|
+| 1 offset + 책 지연 로딩 (이전 방식) | 3 | 720 / 936 | 783 / 1,001 | 704 / 958 |
+| 2 offset + 책 fetch join | 2 | 809 / 1,004 | 911 / 1,137 | 823 / 994 |
+| 3 offset + DTO (QueryDSL) | 2 | 763 / 991 | 810 / 1,030 | 760 / 1,030 |
+| 4 keyset + DTO (QueryDSL) | 1 | 467 / 726 | 221 / 238 | 180 / 178 |
+| 5 keyset + 직접 SQL | 1 | 118 / **0.9** | 84 / **1.2** | 80 / **1.8** |
+
+(인덱스 없음 / 있음. "있음"은 `post(deleted_at, created_at)`.)
+
+**1. 인덱스를 추가했는데 오히려 느려졌다. 원인은 쿼리 빌더가 만든 ORDER BY였다.**
+1~4번에서 인덱스가 있을 때가 더 느리다(첫 페이지 720 -> 936ms). Hibernate가 실제로 보낸 SQL은 이랬다.
+
+```
+... from book_post bp1_0 join post bp1_1 on bp1_0.id = bp1_1.id join item b1_0 on ...
+where bp1_1.deleted_at is null
+order by bp1_1.created_at desc, bp1_0.id desc limit ?
+```
+
+정렬 기준이 `post.created_at`(부모 테이블)과 `book_post.id`(자식 테이블)에 걸쳐 있다. 두 테이블에 걸친 정렬은 인덱스 순서로 처리할 수 없어서
+인덱스가 있어도 `Using temporary; Using filesort`가 남는다. 게다가 인덱스를 타면서 제목과 내용을 읽으려고 행마다 조회까지 해서 더 느려졌다.
+
+```
+[인덱스 있음, Hibernate SQL]  post  ref  idx_post_deleted_at_created_at  149141  Using index condition; Using temporary; Using filesort
+```
+
+**2. 앞서 확인했다고 생각한 EXPLAIN이 틀렸던 이유.** 처음에 쓴 EXPLAIN은 `order by p.created_at desc, p.id desc`로 정렬 컬럼이 모두 `post`에 있어 인덱스를 탔다
+(`Backward index scan; Using index`). 그런데 실제 쿼리는 `book_post.id`로 정렬했으니 다른 쿼리를 본 셈이다. **EXPLAIN은 실제로 DB에 보낸 SQL로 봐야 한다.**
+그래서 측정 도구가 Hibernate가 보낸 SQL을 그대로 모아 EXPLAIN하도록 했고, 이 문제를 찾았다.
+
+**3. 직접 SQL로 정렬 컬럼을 `post`로 모으니 1ms 안팎이 됐다.**
+
+```
+order by p.created_at desc, p.id desc
+```
+
+인덱스가 있으면 첫 페이지, 깊은 페이지, 카테고리 필터 모두 0.9~1.8ms다(인덱스 없음 80~118ms). `Backward index scan; Using index`로 정렬 없이 11행만 읽고 멈춘다.
+같은 위치에서 4번(QueryDSL, 221ms)과 5번(직접 SQL, 1.2ms)은 약 180배 차이다. keyset 조건과 반환 글은 같다(테스트가 세 방식의 결과 id가 같은지 단정한다).
+
+**4. offset 방식은 개수 쿼리 비용도 남는다.** 3번은 깊은 페이지에서 목록(offset 150,000을 건너뜀)과 개수 쿼리(약 15만~27만 개 인덱스 항목을 셈)가 둘 다 든다.
+keyset은 개수 쿼리가 없고 읽는 양이 깊이와 무관하다. 대신 "n페이지로 점프"를 포기한다.
+
+**5. 한계.**
+- 카테고리 필터는 `book_post`에 있고 정렬은 `post`에 있어서 한 인덱스로 합칠 수 없다. 카테고리가 전체의 절반인 이 데이터에서는 빠르지만(1.8ms), 아주 드문 카테고리라면 일치하는 글을 찾느라 많이 훑을 수 있다. 그때는 카테고리와 작성 시각을 한 테이블에 두는 비정규화를 검토한다.
+- 목록 쿼리를 직접 SQL로 쓴 것은 의도된 선택이다. 같은 쿼리를 QueryDSL로 쓰고 `post.id`로 정렬하는 방법(부모 엔티티에서 시작)은 시도하지 않았다.
+- 직접 SQL(5번)은 Hibernate 통계 밖이라 측정 표의 SQL 문 수가 0으로 나왔다. 실제로는 1문이다. offset 직접 SQL 버전은 따로 재지 않았다(keyset과 같은 정렬 구조).
+
+**결정**: `/books`는 keyset + 직접 SQL로 바꾼다. `post(deleted_at, created_at)` 인덱스(V12)는 유지한다. offset(`searchByPage`)은 같은 정렬 구조의 직접 SQL로 남기되 화면에는 쓰지 않는다.
+
 ## 진행 상황
 
 - [x] 측정 도구: `QueryStats`(SQL 문 수, 시간), `PerfData`(대량 데이터), `performanceTest` 태스크
 - [x] 기준선 측정 결과 반영 (주문 목록, 상품 전체 조회, 도서 글 목록)
 - [x] QueryDSL 도입
 - [x] 주문 목록: fetch join -> batch size -> DTO (페이징 포함, 위 표)
-- [ ] 페이징: offset과 keyset 비교
+- [x] 페이징: offset과 keyset 비교 (도서 글 목록 30만 건, 위 표)
 - [x] 도서 게시글 목록 기준선 (30만 건, 인덱스 부재 확인)
-- [ ] 도서 게시글 목록: 인덱스 -> keyset -> 책 fetch join
+- [x] 도서 게시글 목록: 인덱스 -> keyset -> 책 조인 (실제 SQL의 정렬이 인덱스를 못 쓰는 문제 발견, 직접 SQL로 해결)
 - [ ] 상품 전체 조회
