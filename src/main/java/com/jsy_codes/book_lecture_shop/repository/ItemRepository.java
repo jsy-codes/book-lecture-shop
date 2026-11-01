@@ -19,6 +19,10 @@ import java.util.Optional;
 @Repository
 public interface ItemRepository extends JpaRepository<Item, Long> {
 
+    /** 주문 폼 드롭다운용: id와 이름만 이름순으로 읽는다. 읽을 개수는 pageable로 제한한다. */
+    @Query("select new com.jsy_codes.book_lecture_shop.repository.ItemOption(i.id, i.name) from Item i order by i.name, i.id")
+    List<ItemOption> findOptions(org.springframework.data.domain.Pageable pageable);
+
     /** 재고 차감용: 행을 SELECT ... FOR UPDATE로 잠그고 읽는다. 트랜잭션 안에서만 호출해야 한다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select i from Item i where i.id = :id")

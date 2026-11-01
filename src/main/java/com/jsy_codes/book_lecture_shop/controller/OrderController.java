@@ -39,11 +39,10 @@ public class OrderController {
     private final PaymentService paymentService;
 
     @GetMapping("/orders/new")
-    public String createForm(Model model) {
+    public String createForm(@RequestParam(value = "itemId", required = false) Long itemId, Model model) {
 
-        List<Item> items = itemService.findItems();
-
-        model.addAttribute("items", items);
+        model.addAttribute("items", itemService.findOrderOptions(itemId));
+        model.addAttribute("selectedItemId", itemId);
 
         return "order/orderForm";
     }

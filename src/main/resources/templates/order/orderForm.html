@@ -16,6 +16,7 @@
                 <option value="">상품선택</option>
                 <option th:each="item : ${items}"
                         th:value="${item.id}"
+                        th:selected="${item.id == selectedItemId}"
                         th:text="${item.name}" />
             </select>
         </div>
