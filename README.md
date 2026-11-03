@@ -50,7 +50,7 @@ Docker Desktop이 켜져 있어야 합니다. 테스트가 Testcontainers로 MyS
 - [ADR-0001 상품 모델: 책 판매 + 수강권(Enrollment) 저장](docs/adr/0001-product-and-enrollment-model.md)
 - [ADR-0002 재고 차감은 비관적 락으로 (4가지 방식 측정 비교, 커넥션 풀 고갈 발견)](docs/adr/0002-stock-concurrency.md)
 - [ADR-0003 결제: 재고 선점 -> 결제(트랜잭션 밖) -> 확정, 멱등성 키, 동시성 측정](docs/adr/0003-payment-flow.md)
-- [ADR-0004 조회 성능: 쿼리 수 -> 페이징 -> 인덱스 순으로 측정하며 개선 (진행 중)](docs/adr/0004-query-performance.md)
+- [ADR-0004 조회 성능: N+1 1,102문 -> 2문, keyset 페이징, 인덱스를 못 쓰던 쿼리 발견](docs/adr/0004-query-performance.md)
 
 ## 로드맵
 
@@ -61,7 +61,7 @@ Docker Desktop이 켜져 있어야 합니다. 테스트가 Testcontainers로 MyS
 | 2 | 도메인 재설계 (수강권, 장바구니, 다중 상품 주문, 주문 상태 전이, 금액·할인 저장) | 완료 |
 | 3 | 재고 동시성 제어 (락 방식 비교, 수치화) | 완료 |
 | 4 | 결제 (멱등성, 보상 트랜잭션, 주문 만료) | 완료 |
-| 5 | 쿼리 성능 (N+1, 페이징, 인덱스) | 진행 중 |
+| 5 | 쿼리 성능 (N+1, 페이징, 인덱스) | 완료 |
 | 6 | 수강권과 진도 | 예정 |
 
 ## 알려진 문제 (v0-baseline 기준)
@@ -79,7 +79,7 @@ Docker Desktop이 켜져 있어야 합니다. 테스트가 Testcontainers로 MyS
 - [x] 같은 주문 중복 취소가 500이 되고, 같은 상품의 서로 다른 주문을 동시에 취소하면 대부분 실패 (주문/상품 행 락으로 수정, ADR-0002 "주문 취소의 동시성")
 - [ ] 같은 회원/강의의 수강권 INSERT 경쟁, 장바구니의 같은 상품 동시 추가는 아직 다루지 않음
 - [x] 할인 금액을 계산만 하고 적용하지 않으며, `Order.totalPrice`가 저장되지 않음 → 주문 금액·할인 저장 (V5)
-- [ ] `OrderRepository.findAllByString`에 fetch join과 페이징이 없음 (단계 5)
+- [x] 주문 목록에 N+1(1,102문)과 페이징 없음 → DTO 조회와 페이징, 도서 글 목록 인덱스/keyset, 주문 폼 응답 축소 ([ADR-0004](docs/adr/0004-query-performance.md))
 - [x] 테스트가 `contextLoads` 하나뿐 (Testcontainers 기반 보안 회귀 테스트 추가, 도메인 테스트는 이후 단계에서 보강)
 - [x] `ddl-auto: create` 사용 (Flyway + `validate`로 교체)
 - [x] 상단 메뉴에 로그인 상태와 무관하게 로그인 버튼이 표시되고, 로그아웃 UI가 없음
