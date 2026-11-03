@@ -74,8 +74,12 @@ class OrderFormOptionsIntegrationTest extends IntegrationTestBase {
         List<ItemOption> withSelected = optionsOf(selected);
         assertThat(withSelected).hasSize(ItemService.ORDER_OPTION_LIMIT + 1);
         assertThat(withSelected.get(0).id()).isEqualTo(last);
-        assertThat(selected.getResponse().getContentAsString())
-                .contains("value=\"" + last + "\" selected");
+        // 속성 순서는 렌더링 엔진이 정하므로, 해당 option 태그 안에 selected가 있는지만 본다
+        java.util.regex.Matcher tag = java.util.regex.Pattern
+                .compile("<option[^>]*value=\"" + last + "\"[^>]*>")
+                .matcher(selected.getResponse().getContentAsString());
+        assertThat(tag.find()).as("해당 상품의 option 태그").isTrue();
+        assertThat(tag.group()).contains("selected");
     }
 
     @Test
