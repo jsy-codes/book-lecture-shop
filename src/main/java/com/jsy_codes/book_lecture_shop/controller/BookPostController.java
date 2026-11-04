@@ -21,7 +21,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
-import java.nio.file.AccessDeniedException;
+import org.springframework.security.access.AccessDeniedException;
 import java.util.List;
 
 
@@ -53,13 +53,13 @@ public class BookPostController {
     }
 
     @GetMapping("/books/write")
-    public String showBooksWirteform(@AuthenticationPrincipal CustomUserDetails userDetails,Model model) throws AccessDeniedException {
+    public String showBooksWirteform(@AuthenticationPrincipal CustomUserDetails userDetails,Model model) {
         if(userDetails == null) {
             throw new AccessDeniedException("로그인이 필요합니다.");
         }
         User user = userDetails.getUser();
         if(!userService.hasAnyRole(user, Role.ADMIN,Role.AUTHOR)) {
-            throw new AccessDeniedException("로그인이 필요합니다.");
+            throw new AccessDeniedException("글쓰기 권한이 없습니다.");
         }
 
         return "post/books/book-write-form";
@@ -69,18 +69,9 @@ public class BookPostController {
     public String saveBookPost(@AuthenticationPrincipal CustomUserDetails userDetails,
                                @ModelAttribute BookPostDto bookPostDto,
                                Model model) {
-        User user = userDetails.getUser();
-        try {
-
-            Long postId = bookPostService.createBookPost(bookPostDto);
-
-
-
-            return "redirect:/books/book-list/" + postId;
-        } catch (AccessDeniedException e) {
-            model.addAttribute("error", "접근 권한이 없습니다.");
-            return "error/403";
-        }
+        // 권한 검사는 서비스가 하고, 거부되면 AccessDeniedException이 GlobalExceptionHandler에서 403이 된다.
+        Long postId = bookPostService.createBookPost(bookPostDto);
+        return "redirect:/books/book-list/" + postId;
     }
     @GetMapping("books/book-list/{id}")
     public String getBookPost(@PathVariable Long id,
@@ -109,12 +100,12 @@ public class BookPostController {
     }
     private void validateManager(CustomUserDetails userDetails)  {
         if (userDetails == null) {
-            throw new org.springframework.security.access.AccessDeniedException("로그인이 필요합니다.");
+            throw new AccessDeniedException("로그인이 필요합니다.");
         }
 
         User user = userDetails.getUser();
         if (!userService.hasAnyRole(user, Role.ADMIN)) {
-            throw new org.springframework.security.access.AccessDeniedException("권한이 없습니다.");
+            throw new AccessDeniedException("권한이 없습니다.");
         }
     }
 

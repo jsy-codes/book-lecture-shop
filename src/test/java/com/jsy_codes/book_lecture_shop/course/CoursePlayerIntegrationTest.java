@@ -92,10 +92,10 @@ class CoursePlayerIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    @DisplayName("구매하지 않은 강의는 재생할 수 없다 (접근 거부 알림)")
+    @DisplayName("구매하지 않은 강의는 재생할 수 없다 (403 접근 거부)")
     void cannotPlayCourseNotPurchased() throws Exception {
         mockMvc.perform(get("/courses/{c}/play/{e}", courseB.getId(), episodeB.getId()).with(user(buyer)))
-                .andExpect(status().isOk())
+                .andExpect(status().isForbidden())
                 .andExpect(view().name("error/alert.html"))
                 .andExpect(model().attribute("errorMessage", "No access to this course"));
     }
@@ -106,7 +106,7 @@ class CoursePlayerIntegrationTest extends IntegrationTestBase {
         orderService.cancelOrder(orderIdA, buyer.getUserId());
 
         mockMvc.perform(get("/courses/{c}/play/{e}", courseA.getId(), episodeA.getId()).with(user(buyer)))
-                .andExpect(status().isOk())
+                .andExpect(status().isForbidden())
                 .andExpect(view().name("error/alert.html"))
                 .andExpect(model().attribute("errorMessage", "No access to this course"));
     }

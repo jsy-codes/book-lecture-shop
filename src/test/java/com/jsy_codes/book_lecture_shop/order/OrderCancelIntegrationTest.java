@@ -61,7 +61,7 @@ class OrderCancelIntegrationTest extends IntegrationTestBase {
         int stockAfterOrder = stockOf(itemId);
 
         mockMvc.perform(post("/orders/{id}/cancel", orderId).with(user(attacker)).with(csrf()))
-                .andExpect(status().isOk())
+                .andExpect(status().isForbidden())
                 .andExpect(view().name("error/alert.html"))
                 .andExpect(model().attribute("errorMessage", "본인의 주문만 취소할 수 있습니다."));
 

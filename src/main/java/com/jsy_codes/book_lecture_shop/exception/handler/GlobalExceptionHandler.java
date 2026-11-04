@@ -15,10 +15,12 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 @ControllerAdvice
 public class GlobalExceptionHandler {
 
+    /** 권한 없는 요청 -> 403 (예전에는 상태 코드 없이 200으로 오류 화면을 보냈다) */
     @ExceptionHandler(AccessDeniedException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
     public String handleAccessDenied(AccessDeniedException e, Model model) {
         model.addAttribute("errorMessage", e.getMessage());
-        return "error/alert.html"; // 또는 redirect
+        return "error/alert.html";
     }
 
     /** 없는 대상 요청 -> 404 */

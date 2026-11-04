@@ -19,7 +19,7 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.nio.file.AccessDeniedException;
+import org.springframework.security.access.AccessDeniedException;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -35,7 +35,7 @@ public class BookPostService {
     private final ItemRepository itemRepository;
 
     @Transactional
-    public Long createBookPost(BookPostDto dto) throws AccessDeniedException {
+    public Long createBookPost(BookPostDto dto) {
         Long userId = SecurityUtil.getCurrentUserId();
         User user = userRepository.findById(userId);
         if (user == null) {
@@ -49,7 +49,7 @@ public class BookPostService {
         book.setName(dto.getTitle());
         book.setPrice(dto.getPrice());
         book.setStockQuantity(dto.getStockQuantity());
-        book.setAuthor(dto.getAuthor());
+        book.setAuthor(user);
         book.setIsbn(dto.getIsbn());
 
         itemService.saveItem(book);
