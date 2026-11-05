@@ -35,10 +35,6 @@ public class ItemService {
         item.setStockQuantity(stockQuantity);
     }
 
-    public List<Item> findItems() {
-        return itemRepository.findAll();
-    }
-
     /** 주문 폼 드롭다운에 보여 줄 최대 상품 수. 상품이 이보다 많아도 응답 크기가 일정하도록 자른다. */
     public static final int ORDER_OPTION_LIMIT = 200;
 

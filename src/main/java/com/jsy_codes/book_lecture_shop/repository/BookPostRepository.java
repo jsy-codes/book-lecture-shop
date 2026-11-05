@@ -24,19 +24,4 @@ import java.util.List;
 public interface BookPostRepository extends JpaRepository<BookPost, Long> {
 
     List<BookPost> findByCategoryType(CategoryType categoryType);
-
-    @Query("""
-        SELECT bp FROM BookPost bp
-        WHERE bp.deletedAt IS NULL
-        ORDER BY bp.createdAt DESC, bp.id DESC
-        """)
-    Page<BookPost> findActiveBookPosts(Pageable pageable);
-
-    @Query("""
-        SELECT bp FROM BookPost bp
-        WHERE bp.deletedAt IS NULL
-          AND bp.categoryType = :categoryType
-        ORDER BY bp.createdAt DESC, bp.id DESC
-        """)
-    Page<BookPost> findActiveBookPostsByCategoryType(@Param("categoryType") CategoryType categoryType, Pageable pageable);
 }

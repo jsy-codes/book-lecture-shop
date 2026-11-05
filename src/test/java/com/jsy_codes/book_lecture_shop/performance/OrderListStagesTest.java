@@ -82,7 +82,7 @@ class OrderListStagesTest extends IntegrationTestBase {
 
                 // 0) 현재 방식: 전부(최대 1000) 읽고 연관 데이터는 화면에서 지연 로딩
                 rows.add(new Row("0 현재(N+1)", d + ", 전체", stats.measure(inTx(tx, () -> touch(
-                        orderRepository.findAllByString(search))), RUNS)));
+                        legacyFindAll(search))), RUNS)));
 
                 // 1) 컬렉션 fetch join: 쿼리는 1번이지만 주문 x 상품 행이 된다
                 rows.add(new Row("1 컬렉션 fetch join", d + ", 전체", stats.measure(inTx(tx, () -> touch(
@@ -163,6 +163,15 @@ class OrderListStagesTest extends IntegrationTestBase {
                 throw new IllegalStateException(e);
             }
         });
+    }
+
+    /** 단계 0의 "이전 방식": 문자열 JPQL로 최대 1000건을 엔티티로 읽는다. 운영 코드에서는 제거했고 비교용으로만 남긴다. */
+    private List<Order> legacyFindAll(OrderSearch search) {
+        String jpql = "select o from Order o join o.user u where u.email = :email";
+        return em.createQuery(jpql, Order.class)
+                .setParameter("email", search.getEmail())
+                .setMaxResults(1000)
+                .getResultList();
     }
 
     /** DTO 쿼리가 엔티티로 읽은 첫 페이지와 같은 주문, 같은 대표 상품을 돌려주는지 확인한다. */

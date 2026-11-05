@@ -5,7 +5,6 @@ import com.jsy_codes.book_lecture_shop.domain.post.category.CategoryType;
 import com.jsy_codes.book_lecture_shop.repository.BookPostCursor;
 import com.jsy_codes.book_lecture_shop.repository.BookPostListRow;
 import com.jsy_codes.book_lecture_shop.repository.BookPostQueryRepository;
-import com.jsy_codes.book_lecture_shop.repository.BookPostRepository;
 import com.jsy_codes.book_lecture_shop.support.IntegrationTestBase;
 import com.jsy_codes.book_lecture_shop.support.PerfData;
 import com.jsy_codes.book_lecture_shop.support.QueryStats;
@@ -17,6 +16,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -59,7 +59,6 @@ class BookListStagesTest extends IntegrationTestBase {
     @Autowired EntityManager em;
     @Autowired DataSource dataSource;
     @Autowired PlatformTransactionManager txManager;
-    @Autowired BookPostRepository bookPostRepository;
     @Autowired BookPostQueryRepository queryRepository;
 
     @Test
@@ -104,9 +103,7 @@ class BookListStagesTest extends IntegrationTestBase {
                     int pageNumber = c.offset() / PAGE;
 
                     rows.add(new Row(indexState, c.label(), "1 offset + 책 지연 로딩(이전 방식)", stats.measure(inTx(tx, () -> {
-                        Page<BookPost> page = c.category() == null
-                                ? bookPostRepository.findActiveBookPosts(PageRequest.of(pageNumber, PAGE))
-                                : bookPostRepository.findActiveBookPostsByCategoryType(c.category(), PageRequest.of(pageNumber, PAGE));
+                        Page<BookPost> page = legacyPage(c.category(), pageNumber);
                         long sink = 0;
                         for (BookPost bp : page.getContent()) {
                             sink += bp.getBook().getPrice() + bp.getBook().getStockQuantity();
@@ -184,9 +181,7 @@ class BookListStagesTest extends IntegrationTestBase {
             BookPostCursor cursor = cursors.get(i);
             int pageNumber = c.offset() / PAGE;
             tx.executeWithoutResult(status -> {
-                Page<BookPost> page = c.category() == null
-                        ? bookPostRepository.findActiveBookPosts(PageRequest.of(pageNumber, PAGE))
-                        : bookPostRepository.findActiveBookPostsByCategoryType(c.category(), PageRequest.of(pageNumber, PAGE));
+                Page<BookPost> page = legacyPage(c.category(), pageNumber);
                 List<Long> entityIds = page.getContent().stream().map(BookPost::getId).toList();
                 List<Long> dtoIds = queryRepository.searchByPage(c.category(), PageRequest.of(pageNumber, PAGE))
                         .getContent().stream().map(BookPostListRow::id).toList();
@@ -245,5 +240,18 @@ class BookListStagesTest extends IntegrationTestBase {
         }
         sb.append(explain);
         return sb.toString();
+    }
+
+    /** "이전 방식": 엔티티 JPQL + offset 페이징 + count 쿼리. 운영 코드에서는 제거했고 비교용으로만 남긴다. */
+    private Page<BookPost> legacyPage(CategoryType category, int pageNumber) {
+        String where = "where bp.deletedAt is null" + (category == null ? "" : " and bp.categoryType = :category");
+        var select = em.createQuery("select bp from BookPost bp " + where + " order by bp.createdAt desc, bp.id desc", BookPost.class);
+        var count = em.createQuery("select count(bp) from BookPost bp " + where, Long.class);
+        if (category != null) {
+            select.setParameter("category", category);
+            count.setParameter("category", category);
+        }
+        List<BookPost> content = select.setFirstResult(pageNumber * PAGE).setMaxResults(PAGE).getResultList();
+        return new PageImpl<>(content, PageRequest.of(pageNumber, PAGE), count.getSingleResult());
     }
 }

@@ -27,7 +27,7 @@ public class CartController {
         int total = items.stream().mapToInt(ci -> ci.getItem().getPrice() * ci.getQuantity()).sum();
         model.addAttribute("cartItems", items);
         model.addAttribute("total", total);
-        model.addAttribute("items", itemService.findItems()); // 담기 폼의 상품 목록
+        model.addAttribute("items", itemService.findOrderOptions(null)); // 담기 폼의 상품 목록(id, 이름만, 이름순 200개)
         return "cart/cart";
     }
 
