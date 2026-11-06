@@ -2,13 +2,29 @@ package com.jsy_codes.book_lecture_shop.repository;
 
 import com.jsy_codes.book_lecture_shop.domain.cart.CartItem;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
 public interface CartItemRepository extends JpaRepository<CartItem, Long> {
+
+    /**
+     * 담기를 DB 한 문장으로 처리한다: 없으면 삽입, 있으면 수량 증가.
+     * "조회 후 삽입/수정"으로 나누면 동시에 담을 때 둘 다 "없다"고 보고 삽입해 유니크 제약 위반이 난다.
+     * 유니크 키(user_id, item_id) 위에서 MySQL이 행 잠금으로 경합을 직렬화한다.
+     */
+    @Modifying
+    @Query(value = """
+            insert into cart_item (user_id, item_id, quantity, created_at)
+            values (:userId, :itemId, :quantity, :now)
+            on duplicate key update quantity = quantity + values(quantity)
+            """, nativeQuery = true)
+    void upsertQuantity(@Param("userId") Long userId, @Param("itemId") Long itemId,
+                        @Param("quantity") int quantity, @Param("now") LocalDateTime now);
 
     Optional<CartItem> findByUserIdAndItemId(Long userId, Long itemId);
 

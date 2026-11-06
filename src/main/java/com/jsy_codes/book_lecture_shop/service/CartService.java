@@ -32,13 +32,11 @@ public class CartService {
 
     /** 담기. 이미 담긴 상품이면 수량이 늘어난다. */
     public void add(Long userId, Long itemId, int quantity) {
-        Item item = itemRepository.findById(itemId)
+        itemRepository.findById(itemId)
                 .orElseThrow(() -> new ResourceNotFoundException("상품", itemId));
+        CartItem.requirePositive(quantity);
 
-        cartItemRepository.findByUserIdAndItemId(userId, itemId).ifPresentOrElse(
-                existing -> existing.addQuantity(quantity),
-                () -> cartItemRepository.save(
-                        CartItem.create(userRepository.findById(userId), item, quantity, LocalDateTime.now())));
+        cartItemRepository.upsertQuantity(userId, itemId, quantity, LocalDateTime.now());
     }
 
     public void changeQuantity(Long userId, Long itemId, int quantity) {

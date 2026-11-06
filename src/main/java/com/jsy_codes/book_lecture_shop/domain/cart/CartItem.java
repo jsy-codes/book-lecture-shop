@@ -59,7 +59,7 @@ public class CartItem {
         this.quantity = quantity;
     }
 
-    private static void requirePositive(int quantity) {
+    public static void requirePositive(int quantity) {
         if (quantity <= 0) {
             throw new InvalidOrderRequestException("수량은 1개 이상이어야 합니다.");
         }
