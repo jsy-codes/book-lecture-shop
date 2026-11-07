@@ -77,17 +77,18 @@ Docker Desktop이 켜져 있어야 합니다. 테스트가 Testcontainers로 MyS
 - [x] 재고 차감에 락/`@Version`이 없어 동시 주문 시 초과 판매 가능 (비관적 락 적용, [ADR-0002](docs/adr/0002-stock-concurrency.md))
 - [x] 동시 주문이 커넥션 풀 크기 이상이면 ID 시퀀스 테이블 때문에 풀이 고갈되어 30초 멈춤 (V9, ADR-0002)
 - [x] 같은 주문 중복 취소가 500이 되고, 같은 상품의 서로 다른 주문을 동시에 취소하면 대부분 실패 (주문/상품 행 락으로 수정, ADR-0002 "주문 취소의 동시성")
-- [ ] 같은 회원/강의의 수강권 INSERT 경쟁, 장바구니의 같은 상품 동시 추가는 아직 다루지 않음
+- [x] 장바구니의 같은 상품 동시 추가가 유니크 제약 위반으로 실패 → `insert ... on duplicate key update` 한 문장으로 변경 (`CartRaceTest`)
+- [ ] 같은 회원/강의의 수강권 INSERT 경쟁(`grantForOrder`)과 동시 취소 시 회수 경쟁(`revokeForCancelledOrder`)은 아직 다루지 않음
 - [x] 할인 금액을 계산만 하고 적용하지 않으며, `Order.totalPrice`가 저장되지 않음 → 주문 금액·할인 저장 (V5)
 - [x] 주문 목록에 N+1(1,102문)과 페이징 없음 → DTO 조회와 페이징, 도서 글 목록 인덱스/keyset, 주문 폼 응답 축소 ([ADR-0004](docs/adr/0004-query-performance.md))
 - [x] 테스트가 `contextLoads` 하나뿐 (Testcontainers 기반 보안 회귀 테스트 추가, 도메인 테스트는 이후 단계에서 보강)
 - [x] `ddl-auto: create` 사용 (Flyway + `validate`로 교체)
 - [x] 상단 메뉴에 로그인 상태와 무관하게 로그인 버튼이 표시되고, 로그아웃 UI가 없음
-- [ ] `Review` 엔티티만 있고 Repository, Service, 화면이 없음 (미사용 코드)
+- [x] `Review` 엔티티만 있고 Repository, Service, 화면이 없음 → 엔티티 삭제 (`reviews` 테이블은 유지)
 - [x] 주문 URL이 `/order`와 `/orders`로 섞여 있음 → `GET /orders/new`, `POST /orders`로 정리
 - [x] 존재하지 않는 상품을 주문하면 `RuntimeException`으로 500 에러 페이지가 표시됨 → 404/409/400으로 구분해 응답
 - [x] `BookPost.categoryType`이 숫자(ORDINAL)로 저장되던 문제 → STRING 전환 (V4 마이그레이션)
-- [ ] `AccessDeniedException`이 상태 코드 200 + 알림 페이지로 응답됨 (403으로 바꾸려면 기존 테스트도 함께 변경)
-- [ ] 도서 글쓰기 폼에 author 입력이 없어, 글쓰기로 만든 책의 `author`가 null일 가능성 (미확인)
+- [x] `AccessDeniedException`이 상태 코드 200 + 알림 페이지로 응답됨 → 403으로 변경하고 테스트 수정
+- [x] 도서 글쓰기로 만든 책의 `author`가 항상 null → 등록한 사용자로 저장 (`BookPostCreateIntegrationTest`). 잘못된 `java.nio` 예외 클래스도 Spring 예외로 교체
 
 > 초과 판매는 코드상 가능하다는 판단이며, 아직 실제로 재현해보지 않았습니다.

@@ -252,8 +252,8 @@ SQL 문이 1,102개에서 2개로, 1,184ms가 25.5ms로 줄었고, 주문이 늘
 - 시간 차이가 측정 오차 수준인 개선(101개 상품의 폼, 100건 주문의 fetch join과 DTO 비교)은 시간이 아니라 구조(엔티티 수, 응답 크기, 문 수가 데이터 양과 무관한가)로 설명한다.
 
 **남은 과제**
-- 장바구니 화면의 상품 목록이 `findAll()`로 모든 상품을 읽는다.
-- `OrderRepository.findAllByString`(문자열 JPQL)과 `BookPostRepository`의 `findActiveBookPosts*`는 운영 코드에서 쓰지 않고 측정 비교용으로만 남아 있다. 이후 정리한다.
+- (해결) 장바구니 화면의 상품 목록은 주문 폼과 같은 `findOrderOptions`(id, 이름, 200개)를 쓴다.
+- (해결) 이전 방식 쿼리(`findAllByString`, `findActiveBookPosts*`)는 운영 코드에서 지우고 단계 비교 테스트 안으로 옮겼다.
 - 드문 카테고리의 도서 글 목록은 한 인덱스로 합칠 수 없다(위 "한계").
 - 로컬 Docker MySQL, 단일 머신, 캐시가 따뜻한 상태의 측정이라 운영 수치와는 다르다.
 
