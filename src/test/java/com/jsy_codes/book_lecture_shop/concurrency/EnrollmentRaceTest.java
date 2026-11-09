@@ -190,7 +190,7 @@ class EnrollmentRaceTest extends IntegrationTestBase {
             Map<String, Integer> errors = runTogether(tasks);
 
             String status = enrollmentStatus(s.course());
-            int canceled = countOrders(orderIds, "CANCEL");
+            int canceled = countOrders(orderIds, "CANCELED");
             report.add("B 라운드 " + round + ": 취소된 주문 " + canceled + "/" + ORDERS + ", 수강권 " + status
                     + " (기대 REVOKED), 오류 " + errors);
             allGood &= canceled == ORDERS && status.equals("REVOKED") && errors.isEmpty();
