@@ -39,6 +39,7 @@ public class EnrollmentService {
     /**
      * 주문에 담긴 책과 연결된 강의의 수강권을 부여한다.
      * 이미 유효한 수강권이 있으면 그대로 두고(재시도에 안전), 회수/만료된 수강권은 되살린다.
+     * 조회 후 삽입이 아니라 한 문장의 upsert라서 같은 강의를 여는 주문을 동시에 결제해도 안전하다.
      */
     public void grantForOrder(Order order) {
         LocalDateTime now = LocalDateTime.now();
@@ -46,12 +47,7 @@ public class EnrollmentService {
 
         for (OrderItem orderItem : order.getOrderItems()) {
             for (Course course : itemCourseRepository.findCoursesByItemId(orderItem.getItem().getId())) {
-                Optional<Enrollment> existing = enrollmentRepository.findByUserIdAndCourseId(user.getId(), course.getId());
-                if (existing.isEmpty()) {
-                    enrollmentRepository.save(Enrollment.grant(user, course, orderItem, now));
-                } else if (!existing.get().isActive(now)) {
-                    existing.get().reactivate(orderItem, now);
-                }
+                enrollmentRepository.grant(user.getId(), course.getId(), orderItem.getId(), now);
             }
         }
     }
@@ -61,6 +57,10 @@ public class EnrollmentService {
      * 같은 강의를 열어주는 다른 유효한 구매가 남아 있으면 회수하지 않는다.
      * 이 메서드는 주문이 CANCEL 상태로 바뀐 뒤에 호출해야 한다
      * (조회 쿼리 직전에 변경 사항이 DB로 반영(flush)되어 취소된 주문이 유효 구매에서 빠진다).
+     * <p>
+     * 같은 강의를 여는 다른 주문이 동시에 취소되는 경우를 위해, 수강권 행을 먼저 잠그고(앞선 취소가 끝날 때까지 기다린다)
+     * 그 뒤에 유효한 구매를 확인한다. 이 확인이 앞선 취소의 커밋 결과를 보려면 호출하는 트랜잭션이
+     * READ COMMITTED여야 한다(REPEATABLE READ는 트랜잭션 초반의 스냅샷을 계속 읽는다).
      */
     public void revokeForCancelledOrder(Order order) {
         LocalDateTime now = LocalDateTime.now();
@@ -68,7 +68,7 @@ public class EnrollmentService {
 
         for (OrderItem orderItem : order.getOrderItems()) {
             for (Course course : itemCourseRepository.findCoursesByItemId(orderItem.getItem().getId())) {
-                enrollmentRepository.findByUserIdAndCourseId(userId, course.getId())
+                enrollmentRepository.findForUpdate(userId, course.getId())
                         .filter(enrollment -> enrollment.getStatus() == EnrollmentStatus.ACTIVE)
                         .ifPresent(enrollment -> {
                             List<Long> itemIds = itemCourseRepository.findItemIdsByCourseId(course.getId());

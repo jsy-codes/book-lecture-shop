@@ -16,6 +16,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.access.AccessDeniedException;
 
@@ -122,7 +123,7 @@ public class OrderService {
     /**
      * 주문 취소
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)   // 수강권 회수가 다른 취소의 커밋 결과를 봐야 한다
     public void cancelOrder(Long orderId) {
         cancel(orderId, false, null);
     }
@@ -132,7 +133,7 @@ public class OrderService {
         return orderQueryRepository.search(orderSearch, pageable);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)   // 수강권 회수가 다른 취소의 커밋 결과를 봐야 한다
     public void cancelOrder(Long orderId, Long requesterId) {
         cancel(orderId, true, requesterId);
     }
