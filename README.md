@@ -51,6 +51,7 @@ Docker Desktop이 켜져 있어야 합니다. 테스트가 Testcontainers로 MyS
 - [ADR-0002 재고 차감은 비관적 락으로 (4가지 방식 측정 비교, 커넥션 풀 고갈 발견)](docs/adr/0002-stock-concurrency.md)
 - [ADR-0003 결제: 재고 선점 -> 결제(트랜잭션 밖) -> 확정, 멱등성 키, 동시성 측정](docs/adr/0003-payment-flow.md)
 - [ADR-0004 조회 성능: N+1 1,102문 -> 2문, keyset 페이징, 인덱스를 못 쓰던 쿼리 발견](docs/adr/0004-query-performance.md)
+- [ADR-0005 수강권 동시성: 동시 결제 실패, 취소 후 수강권 잔존, 결제 후 수강권 회수를 재현하고 수정](docs/adr/0005-enrollment-concurrency.md)
 
 ## 로드맵
 
@@ -78,7 +79,7 @@ Docker Desktop이 켜져 있어야 합니다. 테스트가 Testcontainers로 MyS
 - [x] 동시 주문이 커넥션 풀 크기 이상이면 ID 시퀀스 테이블 때문에 풀이 고갈되어 30초 멈춤 (V9, ADR-0002)
 - [x] 같은 주문 중복 취소가 500이 되고, 같은 상품의 서로 다른 주문을 동시에 취소하면 대부분 실패 (주문/상품 행 락으로 수정, ADR-0002 "주문 취소의 동시성")
 - [x] 장바구니의 같은 상품 동시 추가가 유니크 제약 위반으로 실패 → `insert ... on duplicate key update` 한 문장으로 변경 (`CartRaceTest`)
-- [ ] 같은 회원/강의의 수강권 INSERT 경쟁(`grantForOrder`)과 동시 취소 시 회수 경쟁(`revokeForCancelledOrder`)은 아직 다루지 않음
+- [x] 같은 강의를 여는 주문의 동시 결제는 유니크 위반으로 실패하고, 동시 취소는 수강권이 남고, 취소+결제는 수강권이 회수됨 → upsert, 행 잠금, READ COMMITTED ([ADR-0005](docs/adr/0005-enrollment-concurrency.md))
 - [x] 할인 금액을 계산만 하고 적용하지 않으며, `Order.totalPrice`가 저장되지 않음 → 주문 금액·할인 저장 (V5)
 - [x] 주문 목록에 N+1(1,102문)과 페이징 없음 → DTO 조회와 페이징, 도서 글 목록 인덱스/keyset, 주문 폼 응답 축소 ([ADR-0004](docs/adr/0004-query-performance.md))
 - [x] 테스트가 `contextLoads` 하나뿐 (Testcontainers 기반 보안 회귀 테스트 추가, 도메인 테스트는 이후 단계에서 보강)
