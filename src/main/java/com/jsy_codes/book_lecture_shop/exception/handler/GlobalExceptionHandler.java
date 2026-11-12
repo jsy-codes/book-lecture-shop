@@ -3,6 +3,7 @@ package com.jsy_codes.book_lecture_shop.exception.handler;
 import com.jsy_codes.book_lecture_shop.exception.InvalidOrderRequestException;
 import com.jsy_codes.book_lecture_shop.exception.InvalidOrderStateException;
 import com.jsy_codes.book_lecture_shop.exception.InvalidPaymentStateException;
+import com.jsy_codes.book_lecture_shop.exception.InvalidProgressRequestException;
 import com.jsy_codes.book_lecture_shop.exception.NotEnoughStockException;
 import com.jsy_codes.book_lecture_shop.exception.ResourceNotFoundException;
 import org.springframework.http.HttpStatus;
@@ -60,6 +61,14 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.CONFLICT)
     public String handleNotEnoughStock(NotEnoughStockException e, Model model) {
         model.addAttribute("errorMessage", "재고가 부족합니다.");
+        return "error/alert.html";
+    }
+
+    /** 잘못된 진도 저장 요청 값 -> 400 */
+    @ExceptionHandler(InvalidProgressRequestException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public String handleInvalidProgressRequest(InvalidProgressRequestException e, Model model) {
+        model.addAttribute("errorMessage", e.getMessage());
         return "error/alert.html";
     }
 }
