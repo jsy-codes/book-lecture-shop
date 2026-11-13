@@ -25,6 +25,8 @@ import java.util.List;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
@@ -89,6 +91,18 @@ class CoursePlayerIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(view().name("course/course-player"))
                 .andExpect(model().attribute("youtubeId", "aaaaaaaaaaa"));
+    }
+
+    @Test
+    @DisplayName("재생 화면은 진도 API 주소와 CSRF 토큰을 담고 있어 플레이어가 위치를 저장할 수 있다")
+    void playerPageCarriesProgressUrlAndCsrfToken() throws Exception {
+        String progressUrl = "/courses/" + courseA.getId() + "/episodes/" + episodeA.getId() + "/progress";
+
+        mockMvc.perform(get("/courses/{c}/play/{e}", courseA.getId(), episodeA.getId()).with(user(buyer)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-progress-url=\"" + progressUrl + "\"")))
+                .andExpect(content().string(containsString("data-video-id=\"aaaaaaaaaaa\"")))
+                .andExpect(content().string(containsString("name=\"_csrf_header\"")));
     }
 
     @Test

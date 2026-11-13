@@ -56,6 +56,8 @@ public class CourseViewController {
 
 
         model.addAttribute("episode", episode);
+        model.addAttribute("courseId", courseId);     // 진도 API 주소를 만들 때 쓴다
+        model.addAttribute("episodeId", episodeId);
 
         // 재생용 YouTube URL
         model.addAttribute("youtubeId", YoutubeUtil.extractId(episode.getYoutubeUrl()));

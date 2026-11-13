@@ -1,24 +1,129 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <head>
+  <meta charset="UTF-8">
   <title th:text="${episode.title}">Player</title>
+  <!-- fetch로 진도를 저장할 때 CSRF 토큰을 헤더로 보낸다 -->
+  <meta name="_csrf" th:content="${_csrf.token}"/>
+  <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
 </head>
 <body>
 
-
 <h1 th:text="${episode.title}">Episode</h1>
 
-<iframe width="900" height="500"
-        th:src="'https://www.youtube.com/embed/' + ${youtubeId}"
-        frameborder="0"
-        allowfullscreen>
-</iframe>
+<!-- YouTube IFrame API가 이 자리에 플레이어(iframe)를 만든다 -->
+<div id="player"
+     th:data-video-id="${youtubeId}"
+     th:data-progress-url="@{/courses/{c}/episodes/{e}/progress(c=${courseId},e=${episodeId})}"></div>
+
+<p id="progress-status" style="color: #666;"></p>
 
 <p>
   <a th:href="@{/courses/{id}(id=${episode.course.id})}">
     ← Back to Course
   </a>
 </p>
+
+<script>
+  (function () {
+    var SAVE_INTERVAL_MS = 5000;   // 재생 중 진도를 보내는 주기
+    var RESUME_MARGIN_SECONDS = 5; // 끝에서 이만큼 안쪽이면 처음부터 다시 본다
+
+    var box = document.getElementById('player');
+    var videoId = box.dataset.videoId;
+    var progressUrl = box.dataset.progressUrl;
+    var csrfToken = document.querySelector('meta[name="_csrf"]').content;
+    var csrfHeader = document.querySelector('meta[name="_csrf_header"]').content;
+    var status = document.getElementById('progress-status');
+
+    var player = null;
+    var timer = null;
+    var lastSent = -1;
+
+    function format(seconds) {
+      var m = Math.floor(seconds / 60);
+      var s = seconds % 60;
+      return m + ':' + (s < 10 ? '0' : '') + s;
+    }
+
+    // 현재 위치를 서버에 저장한다. 창을 닫는 순간에도 가도록 keepalive를 쓴다.
+    function send(ended) {
+      if (!player || typeof player.getCurrentTime !== 'function') return;
+      var position = Math.floor(player.getCurrentTime());
+      if (!ended && position === lastSent) return;   // 바뀐 게 없으면 보내지 않는다
+      lastSent = position;
+      var headers = {'Content-Type': 'application/json'};
+      headers[csrfHeader] = csrfToken;
+      fetch(progressUrl, {
+        method: 'PUT',
+        headers: headers,
+        body: JSON.stringify({positionSeconds: position, ended: !!ended}),
+        keepalive: true
+      }).catch(function () { /* 저장 실패는 재생을 막지 않는다. 다음 주기에 다시 보낸다 */ });
+    }
+
+    function startTimer() {
+      if (timer === null) timer = setInterval(function () { send(false); }, SAVE_INTERVAL_MS);
+    }
+
+    function stopTimer() {
+      if (timer !== null) { clearInterval(timer); timer = null; }
+    }
+
+    function onStateChange(event) {
+      var S = YT.PlayerState;
+      if (event.data === S.PLAYING) {
+        startTimer();
+      } else if (event.data === S.PAUSED) {
+        stopTimer();
+        send(false);
+      } else if (event.data === S.ENDED) {
+        stopTimer();
+        send(true);
+      }
+    }
+
+    function createPlayer(startAt) {
+      player = new YT.Player('player', {
+        width: 900,
+        height: 500,
+        videoId: videoId,
+        playerVars: {start: startAt, rel: 0},
+        events: {
+          onReady: function () {
+            // 끝까지 본 영상은 끝에서 시작하지 않고 처음부터 보여 준다
+            var duration = player.getDuration();
+            if (startAt > 0 && duration > 0 && startAt >= duration - RESUME_MARGIN_SECONDS) {
+              player.seekTo(0, true);
+              startAt = 0;
+            }
+            status.textContent = startAt > 0 ? '마지막 시청 위치(' + format(startAt) + ')부터 이어서 재생합니다.' : '';
+          },
+          onStateChange: onStateChange
+        }
+      });
+    }
+
+    // 창을 닫거나 탭을 숨길 때 마지막 위치를 보낸다
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') send(false);
+    });
+    window.addEventListener('pagehide', function () { send(false); });
+
+    // 마지막 위치를 먼저 읽고, YouTube API가 준비되면 그 위치부터 재생하는 플레이어를 만든다
+    var apiReady = new Promise(function (resolve) { window.onYouTubeIframeAPIReady = resolve; });
+    var resumeAt = fetch(progressUrl, {headers: {'Accept': 'application/json'}})
+      .then(function (r) { return r.ok ? r.json() : {positionSeconds: 0}; })
+      .then(function (p) { return p.positionSeconds || 0; })
+      .catch(function () { return 0; });
+
+    var tag = document.createElement('script');
+    tag.src = 'https://www.youtube.com/iframe_api';
+    document.head.appendChild(tag);
+
+    Promise.all([apiReady, resumeAt]).then(function (values) { createPlayer(values[1]); });
+  })();
+</script>
 
 </body>
 
