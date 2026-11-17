@@ -22,6 +22,13 @@ docker compose ps         # STATUS가 healthy가 될 때까지 대기
 ./gradlew bootRun         # http://localhost:8080
 ```
 
+강의 재생과 진도 저장을 화면에서 확인하려면 데모 강의를 만들어 주는 옵션을 켭니다(기본은 꺼짐, 이미 있으면 건너뜀).
+앱 로그에 `user1@bookify.com / password1`로 로그인한 뒤 열 재생 주소가 출력됩니다.
+
+```powershell
+$env:APP_SEED_DEMO_COURSE="true"; ./gradlew bootRun
+```
+
 IntelliJ에서는 `BookLectureShopApplication`을 실행하면 됩니다. 앱은 프로젝트 루트의 `.env`를 자동으로 읽으므로 IntelliJ 환경변수 설정은 필요 없습니다.
 
 - 기본 프로파일은 `dev`이며, 시작 시 시드 데이터(`InitDB`)가 생성됩니다. 시드 계정은 `InitDB.java`를 참고하세요.
