@@ -133,6 +133,8 @@ public class PerfData {
             jdbc.update("delete from delivery where delivery_id in ("
                     + String.join(",", chunk.stream().map(String::valueOf).toList()) + ")");
         }
+        jdbc.update("delete from lecture_progress where user_id in (" + perfUsers + ")");
+        jdbc.update("delete from enrollment where user_id in (" + perfUsers + ")");
         jdbc.update("delete from users where email like '" + EMAIL_PATTERN + "'");
         jdbc.update("delete from item where name like 'PERF %'");
     }
