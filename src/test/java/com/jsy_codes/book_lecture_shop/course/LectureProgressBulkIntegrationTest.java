@@ -76,9 +76,11 @@ class LectureProgressBulkIntegrationTest extends IntegrationTestBase {
         bulk.upsertAll(List.of(write(episodeId, 300, null, t0.plusSeconds(10))));
         bulk.upsertAll(List.of(write(episodeId, 50, null, t0)));   // 늦게 도착한 오래된 저장
 
-        Map<String, Object> row = row(episodeId);
-        assertThat(row.get("position_seconds")).isEqualTo(300);
-        assertThat(((java.sql.Timestamp) row.get("updated_at")).toLocalDateTime()).isEqualTo(t0.plusSeconds(10));
+        assertThat(row(episodeId).get("position_seconds")).isEqualTo(300);
+        LocalDateTime updatedAt = jdbc.queryForObject(
+                "select updated_at from lecture_progress where user_id = ? and episode_id = ?",
+                LocalDateTime.class, userId, episodeId);
+        assertThat(updatedAt).isEqualTo(t0.plusSeconds(10));
     }
 
     @Test
