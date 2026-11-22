@@ -25,5 +25,17 @@ services:
       timeout: 3s
       retries: 20
 
+  redis:
+    # 수강 진도를 모아 두는 버퍼(write-behind). 재시작해도 남을 필요는 없는 데이터라 볼륨은 두지 않는다
+    image: redis:7
+    container_name: book-lecture-redis
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
 volumes:
   mysql-data:

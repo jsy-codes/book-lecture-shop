@@ -11,6 +11,7 @@ import com.jsy_codes.book_lecture_shop.security.CustomUserDetailsService;
 import com.jsy_codes.book_lecture_shop.service.CourseEpisodeService;
 import com.jsy_codes.book_lecture_shop.service.CourseService;
 import com.jsy_codes.book_lecture_shop.service.ItemCourseService;
+import com.jsy_codes.book_lecture_shop.service.LectureProgressFlusher;
 import com.jsy_codes.book_lecture_shop.service.UserService;
 import com.jsy_codes.book_lecture_shop.support.IntegrationTestBase;
 import com.jsy_codes.book_lecture_shop.support.TestOrders;
@@ -48,6 +49,7 @@ class LectureProgressIntegrationTest extends IntegrationTestBase {
     @Autowired ItemRepository itemRepository;
     @Autowired TestOrders testOrders;
     @Autowired JdbcTemplate jdbc;
+    @Autowired LectureProgressFlusher flusher;
 
     private CustomUserDetails buyer;
     private Course course;            // 구매한 강의
@@ -122,6 +124,7 @@ class LectureProgressIntegrationTest extends IntegrationTestBase {
         read(course, episode)
                 .andExpect(jsonPath("$.positionSeconds").value(50))
                 .andExpect(jsonPath("$.completed").value(false));
+        flusher.flush();   // 위치는 버퍼에 모였다가 flush 때 DB로 내려간다
         assertThat(rows(episode)).isEqualTo(1);
     }
 

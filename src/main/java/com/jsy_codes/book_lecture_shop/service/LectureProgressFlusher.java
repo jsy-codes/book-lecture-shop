@@ -1,0 +1,129 @@
+package com.jsy_codes.book_lecture_shop.service;
+
+import com.jsy_codes.book_lecture_shop.repository.LectureProgressBulkRepository;
+import com.jsy_codes.book_lecture_shop.repository.LectureProgressBulkRepository.Write;
+import com.jsy_codes.book_lecture_shop.service.ProgressBuffer.Buffered;
+import com.jsy_codes.book_lecture_shop.service.ProgressBuffer.Drained;
+import jakarta.annotation.PreDestroy;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 버퍼(Redis)에 모인 진도를 주기적으로 묶어서 DB에 내린다 (write-behind).
+ * <ul>
+ *   <li>묶음 하나 = SQL 한 문장 = 커밋 한 번. 한 번에 최대 {@value #BATCH_SIZE}건.</li>
+ *   <li>DB 쓰기가 실패하면 꺼낸 키를 버퍼에 되돌리고(requeue) 다음 주기에 다시 시도한다.</li>
+ *   <li>묶음 안에 외래 키 위반(지워진 회원/에피소드)이 섞이면 한 건씩 나눠 쓰고, 위반한 건만 버린다. 그 한 건이 큐를 막지 않게 하기 위해서다.</li>
+ *   <li>flush 도중 같은 키에 새 저장이 오면 그 키는 다시 dirty에 오르므로 다음 주기에 내려간다. 오래된 값이 최신 위치를 되돌리지 않는 것은 DB 쓰기 규칙(updated_at 비교)이 보장한다.</li>
+ * </ul>
+ */
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class LectureProgressFlusher {
+
+    static final int BATCH_SIZE = 500;
+    /** 한 번의 실행에서 처리하는 최대 묶음 수. 밀렸을 때 한 실행이 너무 오래 걸리지 않게 한다. */
+    static final int MAX_BATCHES_PER_RUN = 20;
+
+    private final ProgressBuffer buffer;
+    private final LectureProgressBulkRepository bulk;
+
+    @Value("${app.progress.flush.enabled:true}")
+    private boolean enabled;
+
+    @Scheduled(fixedDelayString = "${app.progress.flush.interval:PT5S}")
+    public void scheduledFlush() {
+        if (!enabled) {
+            return;
+        }
+        try {
+            flush();
+        } catch (RuntimeException e) {
+            log.warn("진도 flush에 실패했습니다. 다음 주기에 다시 시도합니다: {}", e.toString());
+        }
+    }
+
+    /** 앱이 내려갈 때 버퍼에 남은 값을 비운다. 버퍼나 DB가 이미 내려갔으면 포기한다. */
+    @PreDestroy
+    void flushOnShutdown() {
+        if (!enabled) {
+            return;
+        }
+        try {
+            flush();
+        } catch (RuntimeException e) {
+            log.warn("종료 중 진도 flush를 하지 못했습니다: {}", e.toString());
+        }
+    }
+
+    /** 버퍼의 진도를 DB에 내린다. @return DB에 쓴 건수 */
+    public int flush() {
+        int written = 0;
+        for (int i = 0; i < MAX_BATCHES_PER_RUN; i++) {
+            Drained drained = buffer.drain(BATCH_SIZE);
+            if (drained.popped() == 0) {
+                break;
+            }
+            written += writeBatch(drained.rows());
+            if (drained.popped() < BATCH_SIZE) {
+                break;
+            }
+        }
+        return written;
+    }
+
+    private int writeBatch(List<Buffered> rows) {
+        if (rows.isEmpty()) {
+            return 0;
+        }
+        try {
+            bulk.upsertAll(toWrites(rows));
+            return rows.size();
+        } catch (DataIntegrityViolationException e) {
+            return writeOneByOne(rows);
+        } catch (RuntimeException e) {
+            buffer.requeue(rows.stream().map(Buffered::member).toList());
+            throw e;
+        }
+    }
+
+    private int writeOneByOne(List<Buffered> rows) {
+        int written = 0;
+        List<String> failed = new ArrayList<>();
+        RuntimeException failure = null;
+        for (Buffered row : rows) {
+            if (failure != null) {
+                failed.add(row.member());
+                continue;
+            }
+            try {
+                bulk.upsertAll(toWrites(List.of(row)));
+                written++;
+            } catch (DataIntegrityViolationException e) {
+                log.warn("진도 한 건을 버립니다(회원이나 에피소드가 없음): {}", row.member());
+            } catch (RuntimeException e) {
+                failure = e;   // DB 자체의 문제로 보고, 이 건과 나머지를 되돌린다
+                failed.add(row.member());
+            }
+        }
+        if (failure != null) {
+            buffer.requeue(failed);
+            throw failure;
+        }
+        return written;
+    }
+
+    private static List<Write> toWrites(List<Buffered> rows) {
+        return rows.stream()
+                .map(r -> new Write(r.userId(), r.courseId(), r.episodeId(), r.positionSeconds(), null, r.updatedAt()))
+                .toList();
+    }
+}
