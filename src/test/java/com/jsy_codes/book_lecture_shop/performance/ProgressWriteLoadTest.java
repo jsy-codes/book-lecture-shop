@@ -8,7 +8,7 @@ import org.springframework.test.context.TestPropertySource;
  * {@code ./gradlew performanceTest --tests "*ProgressWriteLoadTest"}
  */
 @Tag("performance")
-@TestPropertySource(properties = "app.progress.write-behind.enabled=false")
+@TestPropertySource(properties = {"app.progress.write-behind.enabled=false", "app.progress.guard-cache.ttl=PT0S"})
 class ProgressWriteLoadTest extends ProgressLoadTestBase {
 
     @Override
