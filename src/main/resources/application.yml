@@ -1,11 +1,16 @@
 
+#spring:
+#  datasource:
+#    url: jdbc:h2:tcp://localhost/~/book_lecture_db
+#    username: sa
+#    password: 1234
+#    driver-class-name: org.h2.Driver
 spring:
   datasource:
-    url: jdbc:h2:tcp://localhost/~/book_lecture_db
+    url: jdbc:h2:file:~/book_lecture_db
     username: sa
     password: 1234
     driver-class-name: org.h2.Driver
-
   jpa:
     hibernate:
       ddl-auto: create

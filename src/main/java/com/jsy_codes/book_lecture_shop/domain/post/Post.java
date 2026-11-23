@@ -17,8 +17,6 @@ public abstract class Post {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-
-
     protected String title;
     protected String content;
 

@@ -106,7 +106,7 @@ public class InitDB {
             bookPostDto.setAuthor(admin);
             bookPostDto.setIsbn("978-89-000-0000-1");
             bookPostDto.setCategory(CategoryType.SQLD);
-            bookPostDto.setBookImageUrl("/images/sample.jpg");
+            bookPostDto.setBookImageUrl("https://sqld-bk.s3.ap-southeast-2.amazonaws.com/logo/logo_big.png");
 
             // 3게시글 생성 (admin 계정)
             Long postId;
