@@ -18,7 +18,7 @@ import java.util.List;
 /**
  * 버퍼(Redis)에 모인 진도를 주기적으로 묶어서 DB에 내린다 (write-behind).
  * <ul>
- *   <li>묶음 하나 = SQL 한 문장 = 커밋 한 번. 한 번에 최대 {@value #BATCH_SIZE}건.</li>
+ *   <li>묶음 하나 = SQL 한 문장 = 커밋 한 번. 한 번에 최대 {@code app.progress.flush.batch-size}건(기본 500).</li>
  *   <li>DB 쓰기가 실패하면 꺼낸 키를 버퍼에 되돌리고(requeue) 다음 주기에 다시 시도한다.</li>
  *   <li>묶음 안에 외래 키 위반(지워진 회원/에피소드)이 섞이면 한 건씩 나눠 쓰고, 위반한 건만 버린다. 그 한 건이 큐를 막지 않게 하기 위해서다.</li>
  *   <li>flush 도중 같은 키에 새 저장이 오면 그 키는 다시 dirty에 오르므로 다음 주기에 내려간다. 오래된 값이 최신 위치를 되돌리지 않는 것은 DB 쓰기 규칙(updated_at 비교)이 보장한다.</li>
@@ -29,15 +29,25 @@ import java.util.List;
 @RequiredArgsConstructor
 public class LectureProgressFlusher {
 
-    static final int BATCH_SIZE = 500;
-    /** 한 번의 실행에서 처리하는 최대 묶음 수. 밀렸을 때 한 실행이 너무 오래 걸리지 않게 한다. */
-    static final int MAX_BATCHES_PER_RUN = 20;
+    /** 묶음 크기의 상한. 한 문장이 DB 문장 하나이고(LectureProgressBulkRepository), 그보다 크면 커밋 수가 줄지 않는다. */
+    static final int MAX_BATCH_SIZE = 500;
 
     private final ProgressBuffer buffer;
     private final LectureProgressBulkRepository bulk;
 
     @Value("${app.progress.flush.enabled:true}")
     private boolean enabled;
+
+    /** 묶음 하나의 건수(1~{@value #MAX_BATCH_SIZE}). */
+    @Value("${app.progress.flush.batch-size:500}")
+    private int batchSize;
+
+    /**
+     * 한 번의 실행에서 처리하는 최대 묶음 수. 밀렸을 때 한 실행이 너무 오래 걸리지 않게 한다.
+     * 한 실행의 처리 한도 = batchSize x maxBatches. 동시 시청자가 이보다 많으면 주기마다 밀리는 양이 쌓인다.
+     */
+    @Value("${app.progress.flush.max-batches:20}")
+    private int maxBatches;
 
     @Scheduled(fixedDelayString = "${app.progress.flush.interval:PT5S}")
     public void scheduledFlush() {
@@ -67,13 +77,14 @@ public class LectureProgressFlusher {
     /** 버퍼의 진도를 DB에 내린다. @return DB에 쓴 건수 */
     public int flush() {
         int written = 0;
-        for (int i = 0; i < MAX_BATCHES_PER_RUN; i++) {
-            Drained drained = buffer.drain(BATCH_SIZE);
+        int size = Math.max(1, Math.min(batchSize, MAX_BATCH_SIZE));
+        for (int i = 0; i < maxBatches; i++) {
+            Drained drained = buffer.drain(size);
             if (drained.popped() == 0) {
                 break;
             }
             written += writeBatch(drained.rows());
-            if (drained.popped() < BATCH_SIZE) {
+            if (drained.popped() < size) {
                 break;
             }
         }

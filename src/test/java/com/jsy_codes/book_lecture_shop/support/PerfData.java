@@ -34,6 +34,17 @@ public class PerfData {
         return jdbc.queryForObject("select user_id from users where email = ?", Long.class, email);
     }
 
+    /** 회원 count명을 한 번에 넣고 ID 목록을 돌려준다. 이메일은 prefix + 번호. */
+    public List<Long> createUsers(String prefix, int count) {
+        List<Object[]> rows = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            rows.add(new Object[]{prefix + i + "@test.local", "PERF 회원", "{noop}pw"});
+        }
+        jdbc.batchUpdate("insert into users (order_count, created_at, email, name, password, role) "
+                + "values (0, now(6), ?, ?, ?, 'USER')", rows);
+        return jdbc.queryForList("select user_id from users where email like ? order by user_id", Long.class, prefix + "%@test.local");
+    }
+
     /** 책 상품 count개를 넣고 ID 목록을 돌려준다. */
     public List<Long> createItems(int count) {
         long base = nextId("item", "item_id");
