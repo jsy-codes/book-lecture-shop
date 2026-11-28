@@ -132,6 +132,20 @@
 - 이 한도는 시청자 한 명이 에피소드 하나만 본다고 보고 키 수 = 동시 시청자 수로 본 것이다.
 
 ## 남은 과제
+## 관측: flush 지표
+
+측정 5에서 요청 트래픽이 있을 때 flush가 얼마나 느려지는지는 재지 못했다. 운영 중에 보려고 Micrometer 지표를 붙였다(`/actuator/metrics/...`, ADMIN만 접근).
+
+| 지표 | 뜻 | 볼 때 |
+|---|---|---|
+| `progress.flush` | flush 한 번의 걸린 시간 | 주기(5초)에 가까워지면 위험 |
+| `progress.flush.written` | DB에 내린 건수(누적) | 시청자 수와 비슷한 규모인지 |
+| `progress.flush.limit.reached` | 실행당 한도에 걸려 키가 남은 횟수 | 늘면 `max-batches`를 올리거나 시청자가 한도를 넘은 것 |
+| `progress.flush.failures` | flush 실패 횟수 | DB나 Redis 문제 |
+| `progress.flush.pending` | 아직 DB에 안 내려간 키 수(게이지) | 계속 늘면 flush가 밀리는 중 |
+
+한 실행이 주기 이상 걸리거나 한도에 걸리면 경고 로그도 남는다. 대시보드(Prometheus, Grafana)는 만들지 않았다. 지표 이름을 고정해 둔 것까지가 이 단계의 범위다.
+
 ## 결과 요약
 
 | 단계 | 10스레드 초당 저장 | 동시 시청자 환산 |

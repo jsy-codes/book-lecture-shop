@@ -4,7 +4,12 @@ import com.jsy_codes.book_lecture_shop.repository.LectureProgressBulkRepository;
 import com.jsy_codes.book_lecture_shop.repository.LectureProgressBulkRepository.Write;
 import com.jsy_codes.book_lecture_shop.service.ProgressBuffer.Buffered;
 import com.jsy_codes.book_lecture_shop.service.ProgressBuffer.Drained;
+import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -12,8 +17,10 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 버퍼(Redis)에 모인 진도를 주기적으로 묶어서 DB에 내린다 (write-behind).
@@ -34,6 +41,28 @@ public class LectureProgressFlusher {
 
     private final ProgressBuffer buffer;
     private final LectureProgressBulkRepository bulk;
+    private final MeterRegistry registry;
+
+    @Value("${app.progress.flush.interval:PT5S}")
+    private Duration interval;
+
+    private Timer flushTimer;
+    private Counter writtenCounter;
+    private Counter limitCounter;
+    private Counter failureCounter;
+    private long intervalMillis;
+
+    /** 지표: progress.flush(실행 시간), .written(쓴 건수), .limit.reached(한도에 걸린 횟수), .failures(실패 횟수), .pending(밀려 있는 키 수). */
+    @PostConstruct
+    void registerMetrics() {
+        intervalMillis = interval.toMillis();
+        flushTimer = Timer.builder("progress.flush").description("진도 flush 한 번의 걸린 시간").register(registry);
+        writtenCounter = Counter.builder("progress.flush.written").description("DB에 내린 진도 건수").register(registry);
+        limitCounter = Counter.builder("progress.flush.limit.reached").description("실행당 한도에 걸려 키가 남은 횟수").register(registry);
+        failureCounter = Counter.builder("progress.flush.failures").description("flush 실패 횟수").register(registry);
+        Gauge.builder("progress.flush.pending", buffer, ProgressBuffer::pendingCount)
+                .description("아직 DB에 내려가지 않은 키 수").register(registry);
+    }
 
     @Value("${app.progress.flush.enabled:true}")
     private boolean enabled;
@@ -57,6 +86,7 @@ public class LectureProgressFlusher {
         try {
             flush();
         } catch (RuntimeException e) {
+            failureCounter.increment();
             log.warn("진도 flush에 실패했습니다. 다음 주기에 다시 시도합니다: {}", e.toString());
         }
     }
@@ -74,21 +104,40 @@ public class LectureProgressFlusher {
         }
     }
 
-    /** 버퍼의 진도를 DB에 내린다. @return DB에 쓴 건수 */
+    /**
+     * 버퍼의 진도를 DB에 내린다. @return DB에 쓴 건수
+     * 한 실행의 시간, 쓴 건수, 실행당 한도에 걸려 키가 남은 횟수를 지표로 남긴다(/actuator/metrics, progress.flush.*).
+     */
     public int flush() {
+        Timer.Sample sample = Timer.start(registry);
         int written = 0;
-        int size = Math.max(1, Math.min(batchSize, MAX_BATCH_SIZE));
-        for (int i = 0; i < maxBatches; i++) {
-            Drained drained = buffer.drain(size);
-            if (drained.popped() == 0) {
-                break;
+        boolean limitReached = false;
+        try {
+            int size = Math.max(1, Math.min(batchSize, MAX_BATCH_SIZE));
+            for (int i = 0; i < maxBatches; i++) {
+                Drained drained = buffer.drain(size);
+                if (drained.popped() == 0) {
+                    break;
+                }
+                written += writeBatch(drained.rows());
+                if (drained.popped() < size) {
+                    break;
+                }
+                limitReached = i == maxBatches - 1;
             }
-            written += writeBatch(drained.rows());
-            if (drained.popped() < size) {
-                break;
+            return written;
+        } finally {
+            long millis = TimeUnit.NANOSECONDS.toMillis(sample.stop(flushTimer));
+            writtenCounter.increment(written);
+            if (limitReached) {
+                limitCounter.increment();
+                log.warn("진도 flush가 실행당 한도({}건)에 걸려 키가 남았습니다. 동시 시청자가 한도보다 많거나 DB가 느려졌을 수 있습니다.",
+                        (long) Math.min(batchSize, MAX_BATCH_SIZE) * maxBatches);
+            }
+            if (written > 0 && millis >= intervalMillis) {
+                log.warn("진도 flush 한 번이 {}ms 걸려 주기({}ms) 이상입니다. 쓴 건수 {}", millis, intervalMillis, written);
             }
         }
-        return written;
     }
 
     private int writeBatch(List<Buffered> rows) {
