@@ -44,9 +44,9 @@ public class LectureProgressFlusher {
 
     /**
      * 한 번의 실행에서 처리하는 최대 묶음 수. 밀렸을 때 한 실행이 너무 오래 걸리지 않게 한다.
-     * 한 실행의 처리 한도 = batchSize x maxBatches. 동시 시청자가 이보다 많으면 주기마다 밀리는 양이 쌓인다.
+     * 한 실행의 처리 한도 = batchSize x maxBatches(기본 500 x 100 = 5만 건, 측정상 약 2.4초 분량으로 주기 5초보다 짧다). 동시 시청자가 이보다 많으면 주기마다 밀리는 양이 쌓인다.
      */
-    @Value("${app.progress.flush.max-batches:20}")
+    @Value("${app.progress.flush.max-batches:100}")
     private int maxBatches;
 
     @Scheduled(fixedDelayString = "${app.progress.flush.interval:PT5S}")

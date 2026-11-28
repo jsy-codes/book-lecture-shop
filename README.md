@@ -59,7 +59,7 @@ Docker Desktop이 켜져 있어야 합니다. 테스트가 Testcontainers로 MyS
 - [ADR-0003 결제: 재고 선점 -> 결제(트랜잭션 밖) -> 확정, 멱등성 키, 동시성 측정](docs/adr/0003-payment-flow.md)
 - [ADR-0004 조회 성능: N+1 1,102문 -> 2문, keyset 페이징, 인덱스를 못 쓰던 쿼리 발견](docs/adr/0004-query-performance.md)
 - [ADR-0005 수강권 동시성: 동시 결제 실패, 취소 후 수강권 잔존, 결제 후 수강권 회수를 재현하고 수정](docs/adr/0005-enrollment-concurrency.md)
-- [ADR-0006 수강 진도: DB 직접 쓰기 기준선(동시 시청자 약 3,500명)과 묶음 쓰기 100배, Redis write-behind 설계 (진행 중)](docs/adr/0006-lecture-progress.md)
+- [ADR-0006 수강 진도: DB 직접 쓰기 기준선(동시 시청자 약 3,500명)과 묶음 쓰기 100배, Redis write-behind와 접근 확인 캐시로 약 45배, flush 튜닝 (완료)](docs/adr/0006-lecture-progress.md)
 
 ## 로드맵
 
@@ -71,7 +71,7 @@ Docker Desktop이 켜져 있어야 합니다. 테스트가 Testcontainers로 MyS
 | 3 | 재고 동시성 제어 (락 방식 비교, 수치화) | 완료 |
 | 4 | 결제 (멱등성, 보상 트랜잭션, 주문 만료) | 완료 |
 | 5 | 쿼리 성능 (N+1, 페이징, 인덱스) | 완료 |
-| 6 | 수강권과 진도 | 예정 |
+| 6 | 수강권과 진도 (진도 저장 write-behind, 캐시, 측정) | 완료 |
 
 ## 알려진 문제 (v0-baseline 기준)
 
