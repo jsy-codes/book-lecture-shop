@@ -1,6 +1,6 @@
 # book-lecture-shop
 
-![CI](https://github.com/jsy-codes/book-lecture-shop/actions/workflows/ci.yml/badge.svg?branch=develop-v1)
+![CI](https://github.com/jsy-codes/book-lecture-shop/actions/workflows/ci.yml/badge.svg?branch=main)
 
 책을 팔고, 책 구매자에게 연결된 온라인 강의 시청 권한을 주는 자격증 준비(SQLD, 정보처리기사) 도메인의 쇼핑몰 서버 앱입니다.
 
