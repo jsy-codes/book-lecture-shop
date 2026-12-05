@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, develop-v1]
+    branches: [main, develop]
   pull_request:
 
 # 같은 브랜치에 연달아 푸시하면 이전 실행은 취소해서 러너 시간을 아낀다
