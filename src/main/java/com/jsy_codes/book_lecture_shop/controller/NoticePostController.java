@@ -64,15 +64,10 @@ public class NoticePostController {
     @GetMapping("/{id}")
     public String noticeDetail(@PathVariable Long id,
                                @AuthenticationPrincipal CustomUserDetails userDetails,
-                               Model model) {//will 모든 컨트롤러에서 매번 addAttribute 하지 않기
+                               Model model) {
         NoticePost noticePost = noticePostService.findById(id);
-        boolean isAdmin = false;
-        if (userService.hasAnyRole(userDetails.getUser(), Role.ADMIN))
-            isAdmin = true;
-        if (noticePost == null) {
-            return "error/404";
-        }
-        model.addAttribute("isAdmin",isAdmin);
+        boolean isAdmin = userDetails != null && userService.hasAnyRole(userDetails.getUser(), Role.ADMIN);
+        model.addAttribute("isAdmin", isAdmin);
         model.addAttribute("notice", noticePost);
         return "post/notices/notice-detail.html";
     }
@@ -82,10 +77,6 @@ public class NoticePostController {
                                  Model model) throws AccessDeniedException {
         validateManager(userDetails);
         NoticePost noticePost = noticePostService.findById(id);
-        if (noticePost == null) {
-            return "error/404";
-        }
-
         model.addAttribute("notice", noticePost);
         return "post/notices/notice-edit-form.html";
     }

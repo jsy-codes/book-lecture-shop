@@ -36,7 +36,7 @@
         </div>
     </div>
 
-    <div class="card mb-3" th:if="${isAdmin}">
+    <div class="card mb-3" th:if="${canAnswer}">
         <div class="card-body">
             <h5 class="mb-3">답변 작성</h5>
             <form th:action="@{/qna/{id}/answer(id=${qnaPost.id})}" method="post">
@@ -46,7 +46,7 @@
         </div>
     </div>
 
-    <form th:if="${isAdmin}"
+    <form th:if="${canClose}"
           th:action="@{/qna/{id}/close(id=${qnaPost.id})}"
           method="post"
           class="d-inline">
@@ -55,7 +55,7 @@
         </button>
     </form>
     <a href="/qna" class="btn btn-secondary">목록</a>
-    <form th:if="${isAdmin}"
+    <form th:if="${canDelete}"
           th:action="@{/qna/{id}/delete(id=${qnaPost.id})}"
           method="post"
           onsubmit="return confirm('정말 삭제하시겠습니까?');">
