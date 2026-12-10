@@ -96,8 +96,10 @@ public class BookPostService {
         return bookPostRepository.findAll();
     }
 
+    /** 삭제(soft delete)된 글은 없는 글과 같이 404로 처리한다. */
     public BookPost getBookPostById(Long id) {
         return bookPostRepository.findById(id)
+                .filter(post -> !post.isDeleted())
                 .orElseThrow(() -> new ResourceNotFoundException("게시글", id));
     }
 
@@ -108,13 +110,13 @@ public class BookPostService {
         return bookPostRepository.findByCategoryType(categoryType);
     }
 
+    @Transactional
     public void deleteBookPost(User user, Long id) {
-        BookPost post = bookPostRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("게시글", id));
-
         if (user.getRole() != Role.ADMIN) {
-            throw new org.springframework.security.access.AccessDeniedException("삭제 권한 없음");
+            throw new AccessDeniedException("삭제 권한 없음");
         }
+
+        BookPost post = getBookPostById(id);
 
         post.delete();
     }
