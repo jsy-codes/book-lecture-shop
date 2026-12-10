@@ -4,7 +4,6 @@ import com.jsy_codes.book_lecture_shop.exception.ResourceNotFoundException;
 import com.jsy_codes.book_lecture_shop.domain.course.Course;
 import com.jsy_codes.book_lecture_shop.domain.course.CourseEpisode;
 import com.jsy_codes.book_lecture_shop.repository.CourseEpisodeRepository;
-import com.jsy_codes.book_lecture_shop.repository.CourseRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -16,15 +15,19 @@ import java.util.List;
 @Transactional
 public class CourseEpisodeService {
 
-    private final CourseRepository courseRepository;
+    private final CourseService courseService;
     private final CourseEpisodeRepository episodeRepository;
 
-    public CourseEpisode addEpisode(Long courseId, String title, int order, String youtubeUrl) {
-        Course course = courseRepository.findById(courseId)
-                .orElseThrow(() -> new ResourceNotFoundException("강의", courseId));
+    /** 사용자 요청용 회차 추가. requesterId가 강의 작성자가 아니면 AccessDeniedException(403). */
+    public CourseEpisode addEpisode(Long courseId, Long requesterId, String title, int order, String youtubeUrl) {
+        Course course = courseService.getOwnedCourse(courseId, requesterId);
+        return episodeRepository.save(CourseEpisode.create(course, title, order, youtubeUrl));
+    }
 
-        CourseEpisode episode = CourseEpisode.create(course, title, order, youtubeUrl);
-        return episodeRepository.save(episode);
+    /** 내부(시드, 테스트)용. 소유자를 확인하지 않는다. */
+    public CourseEpisode addEpisode(Long courseId, String title, int order, String youtubeUrl) {
+        Course course = courseService.getCourse(courseId);
+        return episodeRepository.save(CourseEpisode.create(course, title, order, youtubeUrl));
     }
 
     public List<CourseEpisode> getEpisodes(Long courseId) {

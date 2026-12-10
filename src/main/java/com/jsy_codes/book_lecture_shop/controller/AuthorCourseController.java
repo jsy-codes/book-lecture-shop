@@ -25,7 +25,6 @@ public class AuthorCourseController {
 
     private final CourseService courseService;
     private final CourseEpisodeService episodeService;
-    private final ItemCourseService itemCourseService;
     private final ItemService itemService;
     private final BookService bookService;
 
@@ -35,10 +34,6 @@ public class AuthorCourseController {
     public String createForm(Model model, @AuthenticationPrincipal CustomUserDetails user) {
 
         List<Book> books = bookService.findByAuthorId(user.getUserId());
-        System.out.println("/new user_id: "+user.getUserId());
-        for (Book book : books) {
-            System.out.println("book = " + book.getAuthor().getName());
-        }
         model.addAttribute("books", books);
         return "course/author-course-form";
     }
@@ -47,37 +42,40 @@ public class AuthorCourseController {
     public String createCourse(@AuthenticationPrincipal CustomUserDetails user,
                                @ModelAttribute CourseDto dto
                                ) {
-        Course course = courseService.createCourse(
+        Course course = courseService.createCourseWithOwnBooks(
                 user.getUser(),
                 dto.getTitle(),
                 dto.getSubtitle(),
                 dto.getDescription(),
-                dto.getCategory()
+                dto.getCategory(),
+                dto.getBookIds()
         );
-        itemCourseService.assignBooksToCourse(course.getId(),dto.getBookIds());
         return "redirect:/author/courses/" + course.getId();
     }
 
     @GetMapping("/{courseId}")
-    public String editCourse(@PathVariable Long courseId, Model model) {
-        model.addAttribute("course", courseService.getCourse(courseId));
+    public String editCourse(@PathVariable Long courseId, Model model,
+                             @AuthenticationPrincipal CustomUserDetails user) {
+        model.addAttribute("course", courseService.getOwnedCourse(courseId, user.getUserId()));
         model.addAttribute("episodes", episodeService.getEpisodes(courseId));
         return "course/author-course-edit";
     }
 
     @PostMapping("/{courseId}/episodes")
     public String addEpisode(@PathVariable Long courseId,
+                             @AuthenticationPrincipal CustomUserDetails user,
                              @RequestParam String title,
                              @RequestParam int order,
                              @RequestParam String youtubeUrl) {
 
-        episodeService.addEpisode(courseId, title, order, youtubeUrl);
+        episodeService.addEpisode(courseId, user.getUserId(), title, order, youtubeUrl);
         return "redirect:/author/courses/" + courseId;
     }
 
     @PostMapping("/{courseId}/publish")
-    public String publishCourse(@PathVariable Long courseId) {
-        courseService.publish(courseId);
+    public String publishCourse(@PathVariable Long courseId,
+                                @AuthenticationPrincipal CustomUserDetails user) {
+        courseService.publish(courseId, user.getUserId());
         return "redirect:/author/courses/" + courseId;
     }
 }
