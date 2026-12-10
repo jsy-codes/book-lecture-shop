@@ -115,6 +115,7 @@ Docker Desktop이 켜져 있어야 합니다. 테스트가 Testcontainers로 MyS
 - [x] `Review` 엔티티만 있고 Repository, Service, 화면이 없음 → 엔티티 삭제 (`reviews` 테이블은 유지)
 - [x] 주문 URL이 `/order`와 `/orders`로 섞여 있음 → `GET /orders/new`, `POST /orders`로 정리
 - [x] 존재하지 않는 상품을 주문하면 `RuntimeException`으로 500 에러 페이지가 표시됨 → 404/409/400으로 구분해 응답
+- [x] QnA·공지 게시판이 `RuntimeException`/`IllegalArgumentException`으로 500, 삭제된 QnA가 상세에서 보임, 작성 시 클라이언트가 status를 지정, 컨트롤러(ADMIN만)와 서비스(ADMIN·AUTHOR·작성자)의 권한 규칙 불일치 → 404/409/400 응답, 권한 규칙을 서비스로 통일 (`QnaBoardIntegrationTest`, `NoticeBoardIntegrationTest`)
 - [x] `BookPost.categoryType`이 숫자(ORDINAL)로 저장되던 문제 → STRING 전환 (V4 마이그레이션)
 - [x] `AccessDeniedException`이 상태 코드 200 + 알림 페이지로 응답됨 → 403으로 변경하고 테스트 수정
 - [x] 도서 글쓰기로 만든 책의 `author`가 항상 null → 등록한 사용자로 저장 (`BookPostCreateIntegrationTest`). 잘못된 `java.nio` 예외 클래스도 Spring 예외로 교체

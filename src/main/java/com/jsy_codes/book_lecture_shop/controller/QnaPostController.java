@@ -3,11 +3,9 @@ package com.jsy_codes.book_lecture_shop.controller;
 import com.jsy_codes.book_lecture_shop.domain.User;
 import com.jsy_codes.book_lecture_shop.domain.post.QnaPost;
 import com.jsy_codes.book_lecture_shop.domain.post.status.QnaStatus;
-import com.jsy_codes.book_lecture_shop.domain.user.Role;
 import com.jsy_codes.book_lecture_shop.dto.QnaPostDto;
 import com.jsy_codes.book_lecture_shop.security.CustomUserDetails;
 import com.jsy_codes.book_lecture_shop.service.QnaPostService;
-import com.jsy_codes.book_lecture_shop.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -27,7 +25,6 @@ import java.util.List;
 public class QnaPostController {
 
     private final QnaPostService qnaPostService;
-    private final UserService userService;
 
     @GetMapping
     public String qnaList(
@@ -59,16 +56,14 @@ public class QnaPostController {
                             @AuthenticationPrincipal CustomUserDetails  userDetails,
                             Model model) {
         QnaPost qnaPost = qnaPostService.findById(id);
-
         User user = userDetails != null ? userDetails.getUser() : null;
+        boolean open = qnaPost.getStatus() != QnaStatus.CLOSED;
 
-
-        boolean isCanView = qnaPostService.canView(qnaPost, user);
-        boolean isAdmin = user != null && userService.hasAnyRole(user, Role.ADMIN, Role.AUTHOR);
-
-        model.addAttribute("isAdmin",isAdmin);
         model.addAttribute("qnaPost", qnaPost);
-        model.addAttribute("isCanView", isCanView);
+        model.addAttribute("isCanView", qnaPostService.canView(qnaPost, user));
+        model.addAttribute("canAnswer", open && qnaPostService.canAnswer(user));
+        model.addAttribute("canClose", open && qnaPostService.canClose(qnaPost, user));
+        model.addAttribute("canDelete", qnaPostService.canDelete(user));
         return "post/qna/qna-detail";
     }
 
@@ -96,10 +91,9 @@ public class QnaPostController {
                             @RequestParam String answerContent,
                             Model model) {
 
-            validateManager(userDetails);
-            qnaPostService.answerQna(id, answerContent);
-            return "redirect:/qna/" + id;
-
+        validateLoggedIn(userDetails);
+        qnaPostService.answerQna(id, answerContent);
+        return "redirect:/qna/" + id;
     }
 
     @PostMapping("/{id}/close")
@@ -107,17 +101,16 @@ public class QnaPostController {
                            @AuthenticationPrincipal CustomUserDetails userDetails,
                            Model model) {
 
-            validateManager(userDetails);
-            qnaPostService.closeQna(id);
-            return "redirect:/qna/" + id;
-
-
+        validateLoggedIn(userDetails);
+        qnaPostService.closeQna(id);
+        return "redirect:/qna/" + id;
     }
+
     @PostMapping("/{id}/delete")
     public String deleteQna(@PathVariable Long id,
                                @AuthenticationPrincipal CustomUserDetails userDetails) {
-        validateManager(userDetails);
-        qnaPostService.deleteNotice(userDetails.getUser(),id);
+        validateLoggedIn(userDetails);
+        qnaPostService.deleteQna(userDetails.getUser(), id);
 
         return "redirect:/qna";
     }
@@ -125,16 +118,6 @@ public class QnaPostController {
     private void validateLoggedIn(CustomUserDetails userDetails)  {
         if (userDetails == null) {
             throw new AccessDeniedException("로그인이 필요합니다.");
-        }
-    }
-    private void validateManager(CustomUserDetails userDetails)  {
-        if (userDetails == null) {
-            throw new AccessDeniedException("로그인이 필요합니다.");
-        }
-
-        User user = userDetails.getUser();
-        if (!userService.hasAnyRole(user, Role.ADMIN)) {
-            throw new AccessDeniedException("권한이 없습니다.");
         }
     }
 }

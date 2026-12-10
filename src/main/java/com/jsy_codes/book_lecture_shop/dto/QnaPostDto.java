@@ -1,22 +1,16 @@
 package com.jsy_codes.book_lecture_shop.dto;
 
-import com.jsy_codes.book_lecture_shop.domain.User;
-import com.jsy_codes.book_lecture_shop.domain.post.status.QnaStatus;
-import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * 질문 작성 폼 값. 상태(status)와 작성자는 받지 않는다:
+ * 새 질문은 항상 OPEN이고 작성자는 로그인 사용자다.
+ */
 @Getter
 @Setter
 public class QnaPostDto {
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-    protected String title;
-    protected String content;
-    protected User writer;
+    private String title;
+    private String content;
     private boolean secret;
-    private QnaStatus status = QnaStatus.OPEN;
-
-
 }

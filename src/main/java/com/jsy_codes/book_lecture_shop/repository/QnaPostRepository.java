@@ -16,8 +16,7 @@ import java.util.List;
 public interface QnaPostRepository extends JpaRepository<QnaPost, Long> {
     List<QnaPost> findTop3ByDeletedAtIsNullOrderByCreatedAtDesc();
 
-    List<QnaPost> findAllByOrderByCreatedAtDesc();
-    List<QnaPost> findByWriterOrderByCreatedAtDesc(User user);
+    List<QnaPost> findByWriterAndDeletedAtIsNullOrderByCreatedAtDesc(User user);
     Page<QnaPost> findByDeletedAtIsNullAndStatusOrderByCreatedAtDesc(QnaStatus status, Pageable pageable);
     Page<QnaPost> findByDeletedAtIsNullOrderByStatusAscCreatedAtDesc(Pageable pageable);
 }

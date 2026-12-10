@@ -3,6 +3,8 @@ package com.jsy_codes.book_lecture_shop.service;
 import com.jsy_codes.book_lecture_shop.domain.post.NoticePost;
 import com.jsy_codes.book_lecture_shop.domain.user.Role;
 import com.jsy_codes.book_lecture_shop.dto.NoticePostDto;
+import com.jsy_codes.book_lecture_shop.exception.InvalidPostRequestException;
+import com.jsy_codes.book_lecture_shop.exception.ResourceNotFoundException;
 import com.jsy_codes.book_lecture_shop.repository.NoticePostRepository;
 import com.jsy_codes.book_lecture_shop.repository.UserRepository;
 import com.jsy_codes.book_lecture_shop.security.SecurityUtil;
@@ -12,11 +14,11 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 import com.jsy_codes.book_lecture_shop.domain.User;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -28,11 +30,12 @@ public class NoticePostService {
 
 
     @Transactional
-    public Long createNoticePost(NoticePostDto noticePostDto) throws AccessDeniedException {
+    public Long createNoticePost(NoticePostDto noticePostDto) {
         User currentUser = getCurrentUser();
-        if(!userService.hasAnyRole(currentUser, Role.ADMIN,Role.AUTHOR)) {
-            throw new AccessDeniedException("You do not have permission to access this resource");
+        if (!userService.hasAnyRole(currentUser, Role.ADMIN)) {
+            throw new AccessDeniedException("공지 작성 권한이 없습니다.");
         }
+        validate(noticePostDto);
         NoticePost noticePost = new NoticePost();
         noticePost.setWriter(currentUser);
         noticePost.setTitle(noticePostDto.getTitle());
@@ -44,18 +47,13 @@ public class NoticePostService {
         return noticePost.getId();
     }
     @Transactional
-    public void updateNoticePost(NoticePostDto noticePostDto) throws AccessDeniedException {
+    public void updateNoticePost(NoticePostDto noticePostDto) {
         User currentUser = getCurrentUser();
-        if (!userService.hasAnyRole(currentUser, Role.ADMIN, Role.AUTHOR)) {
-            throw new AccessDeniedException("공지 수정 권한 없음");
+        NoticePost findNotice = findById(noticePostDto.getId());
+        if (!userService.hasAnyRole(currentUser, Role.ADMIN)) {
+            throw new AccessDeniedException("공지 수정 권한이 없습니다.");
         }
-
-        Optional<NoticePost> optionalNotice = noticePostRepository.findById(noticePostDto.getId());
-        if (optionalNotice.isEmpty()) {
-            throw new IllegalArgumentException("공지글 없음");
-        }
-
-        NoticePost findNotice = optionalNotice.get();
+        validate(noticePostDto);
         findNotice.setTitle(noticePostDto.getTitle());
         findNotice.setContent(noticePostDto.getContent());
         findNotice.setPinned(noticePostDto.isPinned());
@@ -72,8 +70,12 @@ public class NoticePostService {
         return noticePostRepository.findActiveNoticePosts(now, pageable);
     }
 
+    /** 삭제되지 않은 공지를 찾는다. 없거나 삭제됐으면 404. */
+    @Transactional(readOnly = true)
     public NoticePost findById(Long id) {
-        return noticePostRepository.findById(id).orElse(null);
+        return noticePostRepository.findById(id)
+                .filter(post -> post.getDeletedAt() == null)
+                .orElseThrow(() -> new ResourceNotFoundException("공지글", id));
     }
 
     public List<NoticePost> findPinnedNotices() {
@@ -83,22 +85,27 @@ public class NoticePostService {
 
     private User getCurrentUser() {
         Long userId = SecurityUtil.getCurrentUserId();
-        if (userId == null) {
-            throw new IllegalArgumentException("No current user 1");
-        }
-        User currentUser = userRepository.findById(userId);
+        User currentUser = userId == null ? null : userRepository.findById(userId);
         if (currentUser == null) {
-            throw new IllegalArgumentException("No current user 2");
+            throw new AccessDeniedException("로그인이 필요합니다.");
         }
         return currentUser;
     }
 
-    public void deleteNotice(User user, Long id) {
-        NoticePost post = noticePostRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("post not found"));
+    private void validate(NoticePostDto dto) {
+        if (!StringUtils.hasText(dto.getTitle()) || !StringUtils.hasText(dto.getContent())) {
+            throw new InvalidPostRequestException("제목과 내용을 입력해 주세요.");
+        }
+        if (dto.getVisibleFrom() != null && dto.getVisibleTo() != null
+                && dto.getVisibleFrom().isAfter(dto.getVisibleTo())) {
+            throw new InvalidPostRequestException("게시 시작 시각이 종료 시각보다 늦습니다.");
+        }
+    }
 
-        if (user.getRole() != Role.ADMIN) {
-            throw new AccessDeniedException("삭제 권한 없음");
+    public void deleteNotice(User user, Long id) {
+        NoticePost post = findById(id);
+        if (!userService.hasAnyRole(user, Role.ADMIN)) {
+            throw new AccessDeniedException("삭제 권한이 없습니다.");
         }
 
         post.delete();

@@ -3,6 +3,8 @@ package com.jsy_codes.book_lecture_shop.exception.handler;
 import com.jsy_codes.book_lecture_shop.exception.InvalidOrderRequestException;
 import com.jsy_codes.book_lecture_shop.exception.InvalidOrderStateException;
 import com.jsy_codes.book_lecture_shop.exception.InvalidPaymentStateException;
+import com.jsy_codes.book_lecture_shop.exception.InvalidPostRequestException;
+import com.jsy_codes.book_lecture_shop.exception.InvalidPostStateException;
 import com.jsy_codes.book_lecture_shop.exception.InvalidProgressRequestException;
 import com.jsy_codes.book_lecture_shop.exception.NotEnoughStockException;
 import com.jsy_codes.book_lecture_shop.exception.ResourceNotFoundException;
@@ -68,6 +70,22 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InvalidProgressRequestException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public String handleInvalidProgressRequest(InvalidProgressRequestException e, Model model) {
+        model.addAttribute("errorMessage", e.getMessage());
+        return "error/alert.html";
+    }
+
+    /** 잘못된 게시글 요청 값 -> 400 */
+    @ExceptionHandler(InvalidPostRequestException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public String handleInvalidPostRequest(InvalidPostRequestException e, Model model) {
+        model.addAttribute("errorMessage", e.getMessage());
+        return "error/alert.html";
+    }
+
+    /** 현재 게시글 상태에서 할 수 없는 동작 -> 409 */
+    @ExceptionHandler(InvalidPostStateException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public String handleInvalidPostState(InvalidPostStateException e, Model model) {
         model.addAttribute("errorMessage", e.getMessage());
         return "error/alert.html";
     }
