@@ -90,13 +90,13 @@ public class BookPostController {
         model.addAttribute("bookPost", bookPost);
         return "post/books/book-detail"; // 보여줄 뷰 이름
     }
-    @PostMapping("/{id}/delete")
-    public String deleteNotice(@PathVariable Long id,
-                               @AuthenticationPrincipal CustomUserDetails userDetails) {
+    @PostMapping("/books/{id}/delete")
+    public String deleteBookPost(@PathVariable Long id,
+                                 @AuthenticationPrincipal CustomUserDetails userDetails) {
         validateManager(userDetails);
-        bookPostService.deleteBookPost(userDetails.getUser(),id);
+        bookPostService.deleteBookPost(userDetails.getUser(), id);
 
-        return "redirect:/notices";
+        return "redirect:/books";
     }
     private void validateManager(CustomUserDetails userDetails)  {
         if (userDetails == null) {
