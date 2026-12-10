@@ -143,6 +143,23 @@ class PaymentFlowIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    @DisplayName("PG가 요청과 다른 금액을 승인하면 주문은 결제 완료가 되지 않고 PG 승인은 취소된다")
+    void approvedAmountMismatchIsRejectedAndCompensated() {
+        Long user = userId("user1@bookify.com");
+        Long orderId = orderService.order(user, seedItemId(), 1);
+        String key = newKey();
+        gateway.setApprovedAmountOverride(1);   // 주문 금액과 다른 금액으로 승인한다
+
+        PaymentOutcome outcome = paymentService.pay(user, orderId, key);
+
+        assertThat(outcome.paymentStatus()).isEqualTo(PaymentStatus.FAILED);
+        assertThat(orderStatus(orderId)).isEqualTo(OrderStatus.PENDING_PAYMENT);
+        assertThat(paymentStatus(key)).isEqualTo(PaymentStatus.FAILED);
+        assertThat(gateway.approvalCount()).isEqualTo(1);       // PG에서는 승인됐지만
+        assertThat(gateway.cancellationCount()).isEqualTo(1);   // 곧바로 취소했다
+    }
+
+    @Test
     @DisplayName("승인 후 응답 유실: UNKNOWN으로 남고 주문은 PAID가 되지 않으며, 새 키로 이중 결제를 시도할 수 없다")
     void timeoutAfterApproveLeavesUnknown() {
         Long user = userId("user1@bookify.com");

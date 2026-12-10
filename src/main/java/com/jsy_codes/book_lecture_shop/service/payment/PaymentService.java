@@ -145,6 +145,14 @@ public class PaymentService {
         switch (result.outcome()) {
             case DECLINED -> payment.fail(result.reason(), now);
             case APPROVED -> {
+                if (result.amount() != payment.getAmount()) {
+                    // PG가 요청과 다른 금액을 승인했다. 주문을 결제 완료로 만들지 않고, 승인을 되돌린다 (보상).
+                    log.error("PG 승인 금액 불일치: paymentId={}, transactionId={}, 요청={}, 승인={}",
+                            paymentId, result.transactionId(), payment.getAmount(), result.amount());
+                    payment.fail("PG 승인 금액이 요청 금액과 다릅니다. 요청 " + payment.getAmount()
+                            + ", 승인 " + result.amount(), now);
+                    return new Settled(outcomeOf(payment), result.transactionId());
+                }
                 payment.approve(result.transactionId(), now);
                 if (order.getStatus() == OrderStatus.PENDING_PAYMENT) {
                     order.markPaid();

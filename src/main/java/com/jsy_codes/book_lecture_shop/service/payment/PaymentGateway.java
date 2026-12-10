@@ -24,17 +24,18 @@ public interface PaymentGateway {
 
     enum Outcome { APPROVED, DECLINED, NOT_FOUND }
 
-    record PaymentResult(Outcome outcome, String transactionId, String reason) {
-        public static PaymentResult approved(String transactionId) {
-            return new PaymentResult(Outcome.APPROVED, transactionId, null);
+    /** amount: PG가 실제로 승인한 금액. 승인이 아니면 0이다. 요청 금액과 같은지 호출한 쪽이 확인한다. */
+    record PaymentResult(Outcome outcome, String transactionId, String reason, int amount) {
+        public static PaymentResult approved(String transactionId, int amount) {
+            return new PaymentResult(Outcome.APPROVED, transactionId, null, amount);
         }
 
         public static PaymentResult declined(String reason) {
-            return new PaymentResult(Outcome.DECLINED, null, reason);
+            return new PaymentResult(Outcome.DECLINED, null, reason, 0);
         }
 
         public static PaymentResult notFound() {
-            return new PaymentResult(Outcome.NOT_FOUND, null, null);
+            return new PaymentResult(Outcome.NOT_FOUND, null, null, 0);
         }
     }
 }

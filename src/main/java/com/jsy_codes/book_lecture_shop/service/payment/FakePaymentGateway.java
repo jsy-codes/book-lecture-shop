@@ -39,6 +39,7 @@ public class FakePaymentGateway implements PaymentGateway {
     private volatile Behavior behavior = Behavior.OK;
     private volatile long latencyMillis = 0;
     private volatile boolean cancelFails = false;
+    private volatile Integer approvedAmountOverride = null;
 
     @Override
     public PaymentResult approve(PaymentRequest request) {
@@ -55,7 +56,9 @@ public class FakePaymentGateway implements PaymentGateway {
             approvals.incrementAndGet();
             String transactionId = "fake-tx-" + transactionSeq.incrementAndGet();
             keyByTransaction.put(transactionId, key);
-            return new Entry(PaymentResult.approved(transactionId), false);
+            Integer override = approvedAmountOverride;
+            int approvedAmount = override != null ? override : request.amount();
+            return new Entry(PaymentResult.approved(transactionId, approvedAmount), false);
         });
         if (current == Behavior.TIMEOUT_AFTER_APPROVE) {
             throw new PaymentGatewayTimeoutException("PG 응답 시간 초과 (승인 후 응답 유실)");
@@ -116,8 +119,14 @@ public class FakePaymentGateway implements PaymentGateway {
         this.cancelFails = cancelFails;
     }
 
+    /** 값을 주면 다음 승인부터 요청 금액 대신 이 금액으로 승인한다 (금액 불일치 테스트용). null이면 요청 금액 그대로. */
+    public void setApprovedAmountOverride(Integer approvedAmountOverride) {
+        this.approvedAmountOverride = approvedAmountOverride;
+    }
+
     public void reset() {
         cancelFails = false;
+        approvedAmountOverride = null;
         byKey.clear();
         keyByTransaction.clear();
         approvals.set(0);
